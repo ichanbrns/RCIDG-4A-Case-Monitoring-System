@@ -630,6 +630,79 @@ async function openRecord(id, mode) {
   openCasePanel();
 }
 
+function initDashboardColumns(table, username) {
+  const headers = Array.from(table.tHead.rows[0].cells);
+  const defaults = headers.map(cell => cell.offsetWidth);
+  const key = 'cms.dashboard.widths.v1:' + username;
+  const min = 60;
+  const max = 1200;
+  let widths = defaults.slice();
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(saved) && saved.length === headers.length &&
+        saved.every(w => Number.isInteger(w) && w >= min && w <= max)) {
+      widths = saved;
+    }
+  } catch { /* Use defaults when browser storage is unavailable. */ }
+
+  function save() {
+    try { localStorage.setItem(key, JSON.stringify(widths)); }
+    catch { /* Resizing still works for the current session. */ }
+  }
+
+  headers.forEach((cell, index) => {
+    // Leave room for other columns when Status is pinned at 700px and up.
+    const limit = index === 10 ? 340 : max;
+    const grip = document.createElement('span');
+    grip.className = 'column-grip';
+    grip.tabIndex = 0;
+    grip.title = 'Drag or use arrow keys to resize. Double-click to reset.';
+    grip.setAttribute('role', 'separator');
+    grip.setAttribute('aria-orientation', 'vertical');
+    grip.setAttribute('aria-label', 'Resize ' + cell.textContent.trim());
+    grip.setAttribute('aria-valuemin', min);
+    grip.setAttribute('aria-valuemax', limit);
+    cell.appendChild(grip);
+
+    function resize(value) {
+      widths[index] = Math.min(limit, Math.max(min, Math.round(value)));
+      cell.style.width = widths[index] + 'px';
+      table.style.width = widths.reduce((sum, w) => sum + w, 0) + 'px';
+      grip.setAttribute('aria-valuenow', widths[index]);
+    }
+    resize(widths[index]);
+
+    let drag;
+    grip.addEventListener('pointerdown', event => {
+      if (drag || event.button !== 0) return;
+      event.preventDefault();
+      grip.setPointerCapture(event.pointerId);
+      drag = { id: event.pointerId, x: event.clientX, width: widths[index] };
+      grip.classList.add('dragging');
+    });
+    grip.addEventListener('pointermove', event => {
+      if (drag?.id === event.pointerId) resize(drag.width + event.clientX - drag.x);
+    });
+    grip.addEventListener('lostpointercapture', event => {
+      if (drag?.id !== event.pointerId) return;
+      drag = null;
+      grip.classList.remove('dragging');
+      save();
+    });
+    grip.addEventListener('dblclick', () => {
+      resize(defaults[index]);
+      save();
+    });
+    grip.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home'].includes(event.key)) return;
+      event.preventDefault();
+      const step = event.key === 'ArrowLeft' ? -10 : 10;
+      resize(event.key === 'Home' ? defaults[index] : widths[index] + step);
+      save();
+    });
+  });
+}
+
 function bindEvents() {
   qs('logoutBtn').addEventListener('click', async () => {
     try {
@@ -926,6 +999,7 @@ async function init() {
     initDatePickers();
     clearFilters();
     applyFrontendPermissions();
+    initDashboardColumns(document.querySelector('.dashboard-table'), me.username);
     bindEvents();
     pageSize = Number(qs('pageSize').value || 25);
     await refreshCurrentView();

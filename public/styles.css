@@ -338,7 +338,30 @@ tbody tr:hover { background: #f3f8ff; }
   color: #1e293b;
   font-weight: 600;
   white-space: normal;
-  overflow-wrap: normal;
+  overflow-wrap: anywhere;
+  padding-right: 14px;
+}
+.dashboard-table { min-width: 0; }
+.dashboard-table .status-badge { max-width: 100%; }
+.column-grip {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.column-grip::after {
+  content: "";
+  position: absolute;
+  inset: 25% 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #adbed4 2px, transparent 2px 4px, #adbed4 4px);
+}
+.column-grip:is(:hover, :focus-visible, .dragging)::after {
+  inset: 0 2px 0 auto;
+  width: 3px;
+  background: #2066c8;
 }
 .dashboard-table th:first-child { width: 175px; }
 .dashboard-table th:is(:nth-child(3), :nth-child(4), :nth-child(10), :nth-child(12)) { width: 210px; }

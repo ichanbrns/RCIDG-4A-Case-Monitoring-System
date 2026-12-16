@@ -177,9 +177,14 @@ function showUserManagementView() {
   setActiveMenu('userManagement');
 }
 
-function openCasePanel() {
+function openCasePanel(mode) {
   const panel = qs('casePanelOverlay');
+  panel.classList.toggle('new-record', mode === 'new');
   panel.classList.remove('hidden');
+  if (mode === 'new') {
+    qs('caseForm').scrollTop = 0;
+    qs('caseModalTitle').focus();
+  }
   requestAnimationFrame(() => panel.classList.add('open'));
 }
 
@@ -674,7 +679,7 @@ function bindEvents() {
 
   qs('newRecordBtn').addEventListener('click', () => {
     resetForm();
-    openCasePanel();
+    openCasePanel('new');
   });
 
   qs('refreshBtn').addEventListener('click', async (e) => {

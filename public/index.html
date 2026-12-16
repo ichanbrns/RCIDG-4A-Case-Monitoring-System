@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>RCIDG 4A Case Monitoring System</title>
-    <link rel="stylesheet" href="/styles.css?v=20261216" />
+    <link rel="stylesheet" href="/styles.css?v=20261216b" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
   </head>
   <body>
@@ -160,7 +160,7 @@
 
         <section class="card view" id="activityLog">
           <h2>Activity Log</h2>
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0">
             <table class="activity-table">
               <thead>
                 <tr>
@@ -177,7 +177,7 @@
 
         <section class="card view" id="userManagement">
           <h2>User Management</h2>
-          <form id="newUserForm" class="grid-2" style="margin-bottom:10px;">
+          <form id="newUserForm">
             <label>Username*<input id="newUsername" required /></label>
             <label>Full Name*<input id="newFullName" required /></label>
             <label>Password*<input id="newPassword" type="password" required /></label>
@@ -192,7 +192,7 @@
               <button type="submit" class="btn primary">Create User</button>
             </div>
           </form>
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0">
             <table class="activity-table">
               <thead>
                 <tr>
@@ -303,7 +303,7 @@
       </div>
     </div>
 
-    <script src="/app.js?v=20260324d"></script>
+    <script src="/app.js?v=20261216b"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <div id="toast" class="toast"></div>
     <div id="globalLoader" class="global-loader hidden">Loading...</div>

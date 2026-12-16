@@ -458,7 +458,7 @@ async function loadUsers() {
       <tr>
         <td>${escapeHtml(u.username || '')}</td>
         <td>${escapeHtml(u.full_name || '')}</td>
-        <td>${escapeHtml(u.role || '')}</td>
+        <td><span class="user-role">${escapeHtml(u.role || '')}</span></td>
         <td>${u.created_at ? new Date(u.created_at).toLocaleString() : '-'}</td>
       </tr>`
     )

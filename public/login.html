@@ -22,9 +22,19 @@
           <label>Username
             <input id="username" placeholder="Enter Your Username" autocomplete="username" required />
           </label>
-          <label>Password
-            <input id="password" type="password" autocomplete="current-password" required />
-          </label>
+          <div class="password-field">
+            <label for="password">Password</label>
+            <div class="password-control">
+              <input id="password" type="password" placeholder="Enter Your Password" autocomplete="current-password" required />
+              <button type="button" id="togglePassword" aria-label="Show password" aria-controls="password">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                  <path class="eye-slash" d="M3 3L21 21"/>
+                </svg>
+              </button>
+            </div>
+          </div>
           <button type="submit">Sign In</button>
         </form>
       </div>
@@ -33,7 +43,15 @@
     <script>
       const form = document.getElementById('loginForm');
       const loginError = document.getElementById('loginError');
-      const button = form.querySelector('button');
+      const button = form.querySelector('button[type="submit"]');
+      const password = document.getElementById('password');
+      const toggle = document.getElementById('togglePassword');
+      toggle.addEventListener('click', () => {
+        const reveal = password.type === 'password';
+        password.type = reveal ? 'text' : 'password';
+        toggle.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
+        password.focus();
+      });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (button.disabled) return;

@@ -191,7 +191,8 @@ textarea:focus {
   background: #fafbff;
 }
 
-.login__form button {
+.login__form button[type="submit"] {
+  margin-top: 10px;
   height: 38px;
   border-radius: 8px;
   border: none;
@@ -205,17 +206,17 @@ textarea:focus {
   letter-spacing: 0.3px;
 }
 
-.login__form button:hover:not(:disabled) {
+.login__form button[type="submit"]:hover:not(:disabled) {
   background: linear-gradient(135deg, var(--blue-800), var(--blue-700));
   box-shadow: var(--shadow-md);
   transform: translateY(-1px);
 }
 
-.login__form button:active:not(:disabled) {
+.login__form button[type="submit"]:active:not(:disabled) {
   transform: translateY(0);
 }
 
-.login__form button:disabled {
+.login__form button[type="submit"]:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -257,3 +258,23 @@ textarea:focus {
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+.password-field { display: grid; gap: 7px; min-width: 0; }
+.password-control { position: relative; }
+.password-control input { padding-right: 44px; }
+.password-control input::-ms-reveal { display: none; }
+#togglePassword {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  width: 38px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+#togglePassword:hover, #togglePassword:focus-visible { color: var(--blue-700); }
+#togglePassword:focus-visible { outline: 2px solid currentColor; }
+#password[type="password"] + button .eye-slash { display: none; }

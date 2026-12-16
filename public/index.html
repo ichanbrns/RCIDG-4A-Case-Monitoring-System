@@ -97,6 +97,7 @@
           <div class="toolbar">
             <div>
               <button type="button" class="btn primary" id="newRecordBtn" data-permission="cases:write">+ New Record</button>
+              <button type="button" class="btn hidden" id="recoverDraftBtn">Recover last draft</button>
               <button type="button" class="btn" id="refreshBtn">Refresh</button>
               <button type="button" class="btn" id="clearViewBtn">Clear View</button>
               <button type="button" class="btn" id="resetFiltersBtn">Reset Filters</button>
@@ -253,6 +254,7 @@
           <label for="attachments">Attachments / Supporting Documents</label>
           <div class="attachment-picker">
             <input id="attachments" aria-describedby="uploadLimits uploadUsage" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/jpeg,image/png" />
+            <div id="draftFileNotice" class="hint" role="status" hidden></div>
             <div id="uploadSummary">
               <div id="uploadLimits"></div>
               <div id="uploadUsage" role="status"></div>
@@ -275,6 +277,29 @@
         </form>
       </div>
     </div>
+
+    <dialog class="case-confirm" id="logoutDialog" aria-labelledby="logoutTitle" aria-describedby="logoutMessage">
+      <form method="dialog">
+        <h3 id="logoutTitle">Log out?</h3>
+        <p id="logoutMessage">Are you sure you want to log out?</p>
+        <div class="form-actions">
+          <button class="btn" value="cancel" autofocus>Cancel</button>
+          <button class="btn primary" value="logout">Log out</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="case-confirm" id="resumeDraftDialog" aria-labelledby="resumeTitle" aria-describedby="resumeMessage">
+      <form method="dialog">
+        <h3 id="resumeTitle">Resume draft?</h3>
+        <p id="resumeMessage"></p>
+        <div class="form-actions">
+          <button class="btn" value="cancel">Cancel</button>
+          <button class="btn" value="discard">Discard draft</button>
+          <button class="btn primary" value="resume" autofocus>Resume draft</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog class="case-confirm" id="confirmRecord" aria-labelledby="confirmRecordTitle" aria-describedby="confirmRecordMessage">
       <form method="dialog">
@@ -334,7 +359,7 @@
       </div>
     </div>
 
-    <script src="/app.js?v=20261216q"></script>
+    <script src="/app.js?v=20261216u"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <div id="toast" class="toast"></div>
     <div id="globalLoader" class="global-loader hidden">Loading...</div>

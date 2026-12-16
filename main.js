@@ -58,7 +58,7 @@ async function createMainWindow() {
   if (typeof startServer !== 'function') {
     throw new Error('startServer is not a function');
   }
-  await startServer();
+  const server = await startServer(0, '127.0.0.1');
 
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -72,7 +72,7 @@ async function createMainWindow() {
     }
   });
 
-  await mainWindow.loadURL('http://localhost:3000/login.html');
+  await mainWindow.loadURL('http://127.0.0.1:' + server.address().port + '/login.html');
 
   setupAutoUpdater();
   try {

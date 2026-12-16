@@ -178,6 +178,110 @@ function showUserManagementView() {
 }
 
 let initialCaseState;
+const draftKey = 'cms.caseDraft.v1';
+let draftBaseline = null;
+let recoveringDraft = false;
+let filesToReselect = 0;
+
+function draftFields() {
+  return Array.from(qs('caseForm').querySelectorAll('input[id]:not([type="file"]):not([type="hidden"]), select[id], textarea[id]'));
+}
+
+function clearDraft() {
+  try { sessionStorage.removeItem(draftKey); } catch { /* Storage may be disabled. */ }
+  qs('recoverDraftBtn').classList.add('hidden');
+}
+
+function readDraft() {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(draftKey));
+    if (draft && draft.user === currentUser.id && hasPermission('cases:write') &&
+        (draft.id === '' || /^\d+$/.test(draft.id))) return draft;
+  } catch { /* Ignore unavailable or invalid storage. */ }
+  clearDraft();
+  return null;
+}
+
+function beginDraft() {
+  draftBaseline = formReadonly ? null : {
+    fields: Object.fromEntries(draftFields().map(field => [field.id, field.value])),
+    paths: existingAttachments.map(file => file.path)
+  };
+}
+
+// Capture the last keystroke on refresh without writing case data on every input.
+function storeDraft() {
+  if (!draftBaseline || !hasPermission('cases:write')) return;
+  const changes = Object.fromEntries(draftFields()
+    .filter(field => field.value !== draftBaseline.fields[field.id])
+    .map(field => [field.id, field.value]));
+  const removed = draftBaseline.paths.filter(path => !existingAttachments.some(file => file.path === path));
+  const files = pendingAttachments.length || filesToReselect;
+  if (!Object.keys(changes).length && !removed.length && !files) {
+    if (recoveringDraft) clearDraft();
+    return;
+  }
+  try {
+    sessionStorage.setItem(draftKey, JSON.stringify({
+      user: currentUser.id, id: qs('caseId').value, changes, removed, files
+    }));
+  } catch { /* Keep the form usable when browser storage is disabled. */ }
+}
+
+async function offerDraft(id) {
+  const draft = readDraft();
+  if (!draft || draft.id !== id) return false;
+
+  const dialog = qs('resumeDraftDialog');
+  qs('resumeMessage').textContent = id
+    ? 'You have unsaved changes to this record. Resume them or discard them to open the saved version.'
+    : 'You have an unfinished new record. Resume it or discard it to start a blank form.';
+  dialog.returnValue = 'cancel';
+  dialog.showModal();
+  await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+  if (dialog.returnValue === 'discard') {
+    clearDraft();
+    return false;
+  }
+  if (dialog.returnValue === 'resume') await recoverDraft();
+  return true;
+}
+
+async function recoverDraft() {
+  const draft = readDraft();
+  if (!draft) return;
+  const button = qs('recoverDraftBtn');
+  button.disabled = true;
+  try {
+    if (draft.id) await openRecord(draft.id, 'edit');
+    else {
+      resetForm();
+      openCasePanel();
+    }
+    if (formReadonly) return;
+    recoveringDraft = true;
+    for (const field of draftFields()) {
+      const value = draft.changes[field.id];
+      if (typeof value !== 'string') continue;
+      if (dateInstances[field.id]) dateInstances[field.id].setDate(value, false);
+      field.value = value;
+    }
+    existingAttachments = existingAttachments.filter(file => !draft.removed.includes(file.path));
+    renderExistingAttachments();
+    showRemarksRequiredHint();
+    filesToReselect = draft.files;
+    if (filesToReselect) {
+      qs('draftFileNotice').textContent = 'Please reselect your unsaved attachments (' + filesToReselect + ').';
+      qs('draftFileNotice').hidden = false;
+    }
+    showToast(filesToReselect ? 'Draft restored. Please reselect attachments.' : 'Draft restored.');
+  } catch (error) {
+    showToast(error.message || 'Unable to recover the draft.', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
 
 function caseFormState() {
   const fields = qs('caseForm').querySelectorAll('input:not([type="file"]), select, textarea');
@@ -216,6 +320,7 @@ function requestCaseClose() {
 
 function openCasePanel() {
   qs('clearCaseBtn').classList.toggle('hidden', formReadonly || !!qs('caseId').value);
+  beginDraft();
   initialCaseState = caseFormState();
   const panel = qs('casePanelOverlay');
   panel.classList.remove('hidden');
@@ -225,6 +330,9 @@ function openCasePanel() {
 }
 
 function closeCasePanel() {
+  if (recoveringDraft) clearDraft();
+  draftBaseline = null;
+  recoveringDraft = false;
   const panel = qs('casePanelOverlay');
   panel.classList.remove('open');
   setTimeout(() => panel.classList.add('hidden'), 220);
@@ -512,8 +620,13 @@ function showRemarksRequiredHint() {
 }
 
 function resetForm() {
+  filesToReselect = 0;
+  qs('draftFileNotice').hidden = true;
   clearCaseFieldError();
   qs('caseForm').reset();
+  for (const id of ['datetime_received', 'target_date_sender', 'target_date', 'date_referred']) {
+    dateInstances[id]?.clear(false);
+  }
   qs('caseId').value = '';
   qs('caseModalTitle').textContent = 'New Case Record';
   qs('saveCaseBtn').classList.remove('hidden');
@@ -673,24 +786,11 @@ async function openRecord(id, mode) {
     'referred_to', 'target_date', 'date_referred', 'action_taken', 'status', 'remarks', 'dtpo', 'victim',
     'suspect', 'synopsis', 'investigator_in_charge'
   ].forEach((k) => {
-    if (k === 'datetime_received') {
-      const v = String(r[k] || '');
-      qs(k).value = v ? v.replace(' ', 'T').slice(0, 16) : '';
-    } else {
-      qs(k).value = r[k] || '';
-    }
-  });
-
-  // normalize any stored sentinel like 'N/A' to empty so date inputs remain valid
-  ['target_date_sender', 'target_date', 'date_referred'].forEach((id) => {
-    const v = String(r[id] || '');
-    if (v === 'N/A') {
-      const el = qs(id);
-      if (el) el.value = '';
-      try {
-        if (dateInstances[id] && typeof dateInstances[id].clear === 'function') dateInstances[id].clear();
-      } catch (e) {}
-    }
+    let value = r[k] || '';
+    if (k === 'datetime_received') value = String(value).replace(' ', 'T').slice(0, 16);
+    if (['target_date_sender', 'target_date', 'date_referred'].includes(k) && value === 'N/A') value = '';
+    if (dateInstances[k]) dateInstances[k].setDate(value, false);
+    else qs(k).value = value;
   });
 
   existingAttachments = r.attachments || [];
@@ -719,7 +819,15 @@ async function openRecord(id, mode) {
 }
 
 function bindEvents() {
-  qs('logoutBtn').addEventListener('click', async () => {
+  const logoutDialog = qs('logoutDialog');
+  qs('logoutBtn').addEventListener('click', () => {
+    logoutDialog.returnValue = 'cancel';
+    logoutDialog.showModal();
+  });
+  logoutDialog.addEventListener('close', async () => {
+    if (logoutDialog.returnValue !== 'logout') return;
+    draftBaseline = null;
+    clearDraft();
     try {
       await api('/api/logout', { method: 'POST' });
     } finally {
@@ -764,17 +872,21 @@ function bindEvents() {
     if (isSubmitting || formReadonly || qs('caseId').value) return;
     const changed = pendingAttachments.length || caseFormState() !== initialCaseState;
     if (changed && !await confirmRecordChange('clear')) return;
+    if (recoveringDraft) clearDraft();
+    recoveringDraft = false;
     resetForm();
-    for (const id of ['datetime_received', 'target_date_sender', 'target_date', 'date_referred']) {
-      dateInstances[id]?.clear(false);
-    }
     showRemarksRequiredHint();
     initialCaseState = caseFormState();
     qs('caseForm').scrollTop = 0;
     qs('caseModalTitle').focus();
   });
 
-  qs('newRecordBtn').addEventListener('click', () => {
+  window.addEventListener('pagehide', storeDraft);
+  qs('recoverDraftBtn').addEventListener('click', recoverDraft);
+  if (readDraft()) qs('recoverDraftBtn').classList.remove('hidden');
+
+  qs('newRecordBtn').addEventListener('click', async () => {
+    if (await offerDraft('')) return;
     resetForm();
     openCasePanel();
   });
@@ -972,6 +1084,10 @@ function bindEvents() {
       qs('uploadError').textContent = error + ' This selection was not added.';
       return;
     }
+    if (pendingAttachments.length >= filesToReselect) {
+      filesToReselect = 0;
+      qs('draftFileNotice').hidden = true;
+    }
     renderPendingAttachments();
   });
 
@@ -981,7 +1097,9 @@ function bindEvents() {
     if (!cell) return;
     const row = cell.closest('tr.record-row');
     if (!row?.dataset?.id) return;
-    await openRecord(row.dataset.id, hasPermission('cases:write') ? 'edit' : 'view');
+    const editable = hasPermission('cases:write');
+    if (editable && await offerDraft(row.dataset.id)) return;
+    await openRecord(row.dataset.id, editable ? 'edit' : 'view');
   });
 
   qs('exportPdfBtn').addEventListener('click', () => window.open(`/api/reports/cases.pdf?${toQuery(getFilters())}`, '_blank'));

@@ -1,6 +1,6 @@
-# CIDG RFU4A Case Monitoring System
+# RCIDG 4A Case Monitoring System
 
-Production-ready desktop/web case monitoring system for CIDG RFU4A Investigation Section, with RBAC, audit logging, security hardening, reporting, backup/recovery scripts, and test coverage for critical workflows.
+Production-ready desktop/web case monitoring system for RCIDG 4A Investigation Section, with RBAC, audit logging, security hardening, reporting, backup/recovery scripts, and test coverage for critical workflows.
 
 ## Project Overview
 

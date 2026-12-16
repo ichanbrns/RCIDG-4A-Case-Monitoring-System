@@ -46,18 +46,51 @@
         </section>
 
         <section class="card view active" id="caseMonitoring">
-          <div class="filter-bar">
-            <input type="text" id="search" placeholder="Search records..." />
-            <select id="priorityFilter"></select>
-            <select id="statusFilter"></select>
-            <input type="text" id="senderFilter" placeholder="Sender" />
-            <input type="text" id="investigatorFilter" placeholder="Investigator on Case / In-Charge" />
-            <select id="monthFilter"></select>
-            <select id="yearFilter"></select>
-            <select id="sortField"></select>
-            <select id="sortDirection"></select>
-            <input type="date" id="dateFrom" />
-            <input type="date" id="dateTo" />
+          <div class="filter-bar" role="group" aria-label="Case filters">
+            <div class="filter-field">
+              <label for="search">Search</label>
+              <input type="text" id="search" placeholder="Search records..." />
+            </div>
+            <div class="filter-field">
+              <label for="priorityFilter">Case type</label>
+              <select id="priorityFilter"></select>
+            </div>
+            <div class="filter-field">
+              <label for="statusFilter">Status</label>
+              <select id="statusFilter"></select>
+            </div>
+            <div class="filter-field">
+              <label for="senderFilter">Sender</label>
+              <input type="text" id="senderFilter" placeholder="Enter sender" />
+            </div>
+            <div class="filter-field">
+              <label for="investigatorFilter">Investigator</label>
+              <input type="text" id="investigatorFilter" placeholder="Investigator" />
+            </div>
+            <div class="filter-field">
+              <label for="monthFilter">Month</label>
+              <select id="monthFilter"></select>
+            </div>
+            <div class="filter-field">
+              <label for="yearFilter">Year</label>
+              <select id="yearFilter"></select>
+            </div>
+            <div class="filter-field">
+              <label for="dateFrom">From date</label>
+              <input type="date" id="dateFrom" />
+            </div>
+            <div class="filter-field">
+              <label for="dateTo">To date</label>
+              <input type="date" id="dateTo" />
+            </div>
+            <div class="filter-field">
+              <label for="sortField">Sort by</label>
+              <select id="sortField"></select>
+            </div>
+            <div class="filter-field">
+              <label for="sortDirection">Order</label>
+              <select id="sortDirection"></select>
+            </div>
           </div>
 
           <div class="toolbar">

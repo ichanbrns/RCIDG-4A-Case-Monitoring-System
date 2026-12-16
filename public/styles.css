@@ -496,44 +496,171 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .hidden { display: none !important; }
 
-.side-panel-overlay {
+.record-dialog {
   position: fixed;
   inset: 0;
-  background: rgba(18, 32, 56, 0.35);
   z-index: 40;
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: center;
+  background: rgb(15 23 42 / 70%);
+  backdrop-filter: blur(4px);
 }
-
-.side-panel {
-  width: min(680px, 92vw);
-  height: 100vh;
-  background: #fff;
-  border-left: 1px solid #d5deec;
-  box-shadow: -8px 0 28px rgba(25, 46, 80, 0.18);
-  transform: translateX(100%);
-  transition: transform .22s ease;
+.record-dialog .side-panel {
   display: flex;
   flex-direction: column;
-  padding: 14px;
   overflow: hidden;
+  background: white;
+  --inset: 28px;
+  width: min(820px, 94vw);
+  height: auto;
+  max-height: min(88vh, 800px);
+  max-height: min(88dvh, 800px);
+  padding: 0;
+  border: 1px solid #e8eef7;
+  border-radius: 16px;
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 25%);
+  transform: translateY(6px) scale(.99);
+  opacity: 0;
+  transition: opacity .2s, transform .2s;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
 }
-
-.side-panel-overlay.open .side-panel {
-  transform: translateX(0);
+.record-dialog.open .side-panel { opacity: 1; transform: none; }
+.record-dialog .modal-header {
+  padding: 20px var(--inset) 14px;
+  gap: 12px;
+  border-bottom: 1px solid #e8eef7;
 }
-
-.side-panel #caseForm {
+.record-dialog h3 { margin: 0; font-size: 18px; letter-spacing: -.3px; color: #1e293b; }
+.record-dialog .close-btn {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #d4dce8;
+  border-radius: 8px;
+  color: #1e293b;
+}
+.record-dialog #caseForm {
   overflow: auto;
-  padding-right: 4px;
+  padding: 18px var(--inset) 0;
+  overscroll-behavior: contain;
+  scroll-padding-block: 16px 84px;
 }
-
-.side-panel .form-actions {
+.record-dialog .grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: end;
+  border-bottom: 1px solid #e8eef7;
+  padding-bottom: 20px;
+}
+.record-dialog label {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: .1px;
+  color: #475569;
+}
+.record-dialog #caseForm > label { margin-top: 16px; }
+.record-dialog :is(input, select, textarea) {
+  min-width: 0;
+  height: 38px;
+  border: 1.5px solid #d4dce8;
+  border-radius: 10px;
+  padding: 0 12px;
+  color: #1e293b;
+  line-height: 1.5;
+  font-family: inherit;
+  font-size: 13px;
+}
+.record-dialog textarea { padding: 10px 12px; min-height: 82px; resize: vertical; }
+.record-dialog :is(input, select, textarea, .close-btn):hover { border-color: #5b94e3; }
+.record-dialog .clear-date-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+  padding: 0 2px;
+  border: none;
+  color: #1456a5;
+  font-size: 12px;
+  line-height: 18px;
+}
+.record-dialog .attachment-picker {
+  margin-top: 7px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px dashed #89b4f0;
+  background: #f8fafc;
+}
+.record-dialog #attachments {
+  display: block;
+  height: auto;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+/* The native picker resets after each selection so files can be picked again. */
+.record-dialog .attachment-picker:has(.attachment-item) #attachments { color: transparent; }
+.record-dialog .attachment-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid #dce6f3;
+  font-size: 13px;
+}
+.record-dialog .attachment-item :is(span, a) { min-width: 0; margin: 0; }
+.record-dialog .attachment-item .btn { flex: none; margin: 0; }
+.record-dialog #attachments::file-selector-button {
+  margin-right: 10px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 7px;
+  background: #e0edfd;
+  color: #1456a5;
+  font-weight: 600;
+  cursor: pointer;
+}
+.record-dialog .hint { font-size: 12px; line-height: 1.5; }
+.record-dialog .attachment-list { overflow-wrap: anywhere; }
+.record-dialog .form-actions {
   position: sticky;
   bottom: 0;
   background: #fff;
-  padding-top: 10px;
   border-top: 1px solid #e5ebf4;
+  flex-wrap: wrap;
+  z-index: 1;
+  gap: 12px;
+  margin: 18px calc(-1 * var(--inset)) 0;
+  padding: 16px var(--inset);
+}
+.record-dialog .form-actions .btn {
+  margin: 0;
+  height: 38px;
+  padding: 0 18px;
+  font-family: inherit;
+  font-size: 13px;
+  background: linear-gradient(135deg, white, #f8fafc);
+}
+.record-dialog :is(input, select, textarea):disabled {
+  color: #475569;
+  background: #f8fafc;
+  opacity: 1;
+}
+.record-dialog #deleteCaseBtn { color: #a92525; border-color: #efbaba; }
+.record-dialog .form-actions :is(.primary, #updateCaseBtn) { color: white; background: linear-gradient(135deg, #1456a5, #2066c8); }
+@media (max-width: 600px) {
+  .record-dialog .side-panel { --inset: 16px; max-height: 94dvh; }
+  .record-dialog .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .record-dialog .form-actions .btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .record-dialog .side-panel { transition: none; }
 }
 
 .status-badge {
@@ -676,5 +803,4 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
   .toolbar > div { display: flex; flex-wrap: wrap; gap: 8px; }
   .btn { margin-right: 0; }
   .grid-2 { grid-template-columns: 1fr; }
-  .side-panel { width: 100vw; }
 }

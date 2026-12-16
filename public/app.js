@@ -180,6 +180,8 @@ function showUserManagementView() {
 function openCasePanel() {
   const panel = qs('casePanelOverlay');
   panel.classList.remove('hidden');
+  qs('caseForm').scrollTop = 0;
+  qs('caseModalTitle').focus();
   requestAnimationFrame(() => panel.classList.add('open'));
 }
 

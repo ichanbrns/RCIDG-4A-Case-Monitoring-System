@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>RCIDG 4A Case Monitoring System</title>
-    <link rel="stylesheet" href="/styles.css?v=20261216e" />
+    <link rel="stylesheet" href="/styles.css?v=20261216i" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
   </head>
   <body>
@@ -128,7 +128,7 @@
             </div>
           </div>
 
-          <div class="table-wrap">
+          <div class="table-wrap" role="region" aria-label="Case records" tabindex="0">
             <table class="dashboard-table">
               <thead>
                 <tr>
@@ -154,7 +154,7 @@
               </thead>
               <tbody id="casesBody"></tbody>
             </table>
-            <div class="empty-state" id="emptyState">No records found. Try adjusting your filters or add a new record.</div>
+            <div class="empty-state" id="emptyState"><span aria-hidden="true" class="empty-folder">&#128194;</span><strong>No records found.</strong> Try adjusting your filters or add a new record.</div>
           </div>
         </section>
 
@@ -269,12 +269,12 @@
     </div>
 
     <div class="modal hidden" id="clearViewModal">
-      <div class="modal-content clear-view-content">
+      <div class="modal-content clear-view-content" role="dialog" aria-labelledby="clearViewTitle">
         <div class="modal-header">
-          <h3>Expanded Table View</h3>
-          <button class="close-btn" id="closeClearViewBtn">×</button>
+          <h3 id="clearViewTitle">Expanded Table View</h3>
+          <button class="close-btn" id="closeClearViewBtn" aria-label="Close expanded table">×</button>
         </div>
-        <div class="table-wrap clear-view-table-wrap">
+        <div class="table-wrap clear-view-table-wrap" tabindex="0" role="region" aria-labelledby="clearViewTitle">
           <table class="clear-view-table">
             <thead>
               <tr>
@@ -304,7 +304,7 @@
       </div>
     </div>
 
-    <script src="/app.js?v=20261216e"></script>
+    <script src="/app.js?v=20261216i"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <div id="toast" class="toast"></div>
     <div id="globalLoader" class="global-loader hidden">Loading...</div>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>RCIDG 4A Case Monitoring System</title>
-    <link rel="stylesheet" href="/styles.css?v=20261216f" />
+    <link rel="stylesheet" href="/styles.css?v=20261216g" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
   </head>
   <body>
@@ -128,7 +128,7 @@
             </div>
           </div>
 
-          <div class="table-wrap">
+          <div class="table-wrap" role="region" aria-label="Case records" tabindex="0">
             <table class="dashboard-table">
               <thead>
                 <tr>
@@ -154,7 +154,7 @@
               </thead>
               <tbody id="casesBody"></tbody>
             </table>
-            <div class="empty-state" id="emptyState">No records found. Try adjusting your filters or add a new record.</div>
+            <div class="empty-state" id="emptyState"><span aria-hidden="true" class="empty-folder">&#128194;</span><strong>No records found.</strong> Try adjusting your filters or add a new record.</div>
           </div>
         </section>
 

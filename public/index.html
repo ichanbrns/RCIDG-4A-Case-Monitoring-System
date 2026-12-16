@@ -3,8 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>RCIDG 4A Case Monitoring System</title>
-    <link rel="stylesheet" href="/styles.css?v=20261216i" />
+    <title>Case Monitoring System</title>
+    <link rel="icon" type="image/svg+xml" href="/CIDG%20LOGO.svg" />
+    <link rel="stylesheet" href="/styles.css?v=20261216q" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
   </head>
   <body>
@@ -77,11 +78,11 @@
             </div>
             <div class="filter-field">
               <label for="dateFrom">From date</label>
-              <input type="date" id="dateFrom" />
+              <input type="date" placeholder="Select date" id="dateFrom" />
             </div>
             <div class="filter-field">
               <label for="dateTo">To date</label>
-              <input type="date" id="dateTo" />
+              <input type="date" placeholder="Select date" id="dateTo" />
             </div>
             <div class="filter-field">
               <label for="sortField">Sort by</label>
@@ -225,17 +226,17 @@
         <form id="caseForm" novalidate>
           <input type="hidden" id="caseId" />
           <div class="grid-2">
-            <label>Datetime Received*<input id="datetime_received" type="datetime-local" required /></label>
+            <label>Datetime Received*<input id="datetime_received" type="datetime-local" placeholder="Select date and time" required /></label>
             <label>Sender*<input id="sender" required /></label>
             <label>Subject*<input id="subject" required /></label>
             <label>Nature of Complaint*<input id="nature_of_complaint" required /></label>
             <label>Case Type*
               <select id="priority_level" required></select>
             </label>
-            <label>Target Date of Sender<input id="target_date_sender" type="date" /></label>
+            <label>Target Date of Sender<input id="target_date_sender" type="date" placeholder="Select date" /></label>
             <label>Referred To<input id="referred_to" /></label>
-            <label>Target Date<input id="target_date" type="date" /></label>
-            <label>Date Referred<input id="date_referred" type="date" /></label>
+            <label>Target Date<input id="target_date" type="date" placeholder="Select date" /></label>
+            <label>Date Referred<input id="date_referred" type="date" placeholder="Select date" /></label>
             <label>Status*
               <select id="status" required></select>
             </label>
@@ -251,7 +252,13 @@
 
           <label for="attachments">Attachments / Supporting Documents</label>
           <div class="attachment-picker">
-            <input id="attachments" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/jpeg,image/png" />
+            <input id="attachments" aria-describedby="uploadLimits uploadUsage" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/jpeg,image/png" />
+            <div id="uploadSummary">
+              <div id="uploadLimits"></div>
+              <div id="uploadUsage" role="status"></div>
+              <div id="uploadAdvice"></div>
+              <div id="uploadError" role="alert"></div>
+            </div>
             <div id="newAttachmentsList" class="attachment-list" aria-live="polite"></div>
             <div id="existingAttachments" class="attachment-list"></div>
           </div>
@@ -259,6 +266,7 @@
           <div id="formMessage" class="form-message"></div>
 
           <div class="form-actions">
+            <button type="button" class="btn hidden" id="clearCaseBtn">Clear</button>
             <button type="submit" class="btn primary" id="saveCaseBtn">Save</button>
             <button type="button" class="btn" id="updateCaseBtn">Update</button>
             <button type="button" class="btn" id="deleteCaseBtn">Delete</button>
@@ -267,6 +275,28 @@
         </form>
       </div>
     </div>
+
+    <dialog class="case-confirm" id="confirmRecord" aria-labelledby="confirmRecordTitle" aria-describedby="confirmRecordMessage">
+      <form method="dialog">
+        <h3 id="confirmRecordTitle"></h3>
+        <p id="confirmRecordMessage"></p>
+        <div class="form-actions">
+          <button class="btn" value="cancel" autofocus>Cancel</button>
+          <button class="btn primary" value="confirm" id="confirmRecordBtn">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="case-confirm" id="discardChanges" aria-labelledby="discardTitle" aria-describedby="discardMessage">
+      <form method="dialog">
+        <h3 id="discardTitle">Discard changes?</h3>
+        <p id="discardMessage">Are you sure you want to cancel? Your unsaved changes will be lost.</p>
+        <div class="form-actions">
+          <button class="btn" autofocus>Keep editing</button>
+          <button class="btn" id="discardCaseBtn">Discard changes</button>
+        </div>
+      </form>
+    </dialog>
 
     <div class="modal hidden" id="clearViewModal">
       <div class="modal-content clear-view-content" role="dialog" aria-labelledby="clearViewTitle">
@@ -304,7 +334,7 @@
       </div>
     </div>
 
-    <script src="/app.js?v=20261216i"></script>
+    <script src="/app.js?v=20261216q"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <div id="toast" class="toast"></div>
     <div id="globalLoader" class="global-loader hidden">Loading...</div>

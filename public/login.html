@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Case Monitoring System</title>
-    <link rel="icon" type="image/svg+xml" href="/CIDG%20LOGO.svg" />
+    <link rel="icon" type="image/x-icon" href="/cidg.ico" />
     <link rel="stylesheet" href="/login.css" />
   </head>
   <body class="login">
@@ -68,11 +68,12 @@
               password: document.getElementById('password').value
             })
           });
+          // Finish the response before navigation so Electron doesn't abort it.
+          const data = await res.json();
           if (res.ok) {
             location.href = '/index.html';
             return;
           }
-          const data = await res.json().catch(() => ({}));
           loginError.textContent = data.message || 'Login failed';
         } catch {
           loginError.textContent = 'Could not reach the server. Please try again.';

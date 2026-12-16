@@ -1,6 +1,6 @@
 const { app, BrowserWindow, dialog } = require('electron');
 const path = require('path');
-const logger = require('./src/logger');
+let logger;
 
 if (!app || typeof app.whenReady !== 'function') {
   throw new Error(
@@ -53,6 +53,8 @@ function setupAutoUpdater() {
 
 async function createMainWindow() {
   process.env.CMS_STORAGE_ROOT = app.getPath('userData');
+  process.env.SESSION_SECRET ||= require('node:crypto').randomBytes(32).toString('hex');
+  logger = require('./src/logger');
   const serverModule = require(path.join(__dirname, 'server.js'));
   const { startServer } = serverModule;
   if (typeof startServer !== 'function') {
@@ -61,6 +63,7 @@ async function createMainWindow() {
   const server = await startServer(0, '127.0.0.1');
 
   mainWindow = new BrowserWindow({
+    icon: path.join(__dirname, 'public', 'cidg.ico'),
     width: 1280,
     height: 820,
     minWidth: 1024,
@@ -74,6 +77,7 @@ async function createMainWindow() {
 
   await mainWindow.loadURL('http://127.0.0.1:' + server.address().port + '/login.html');
 
+  if (!app.isPackaged || !require('node:fs').existsSync(path.join(process.resourcesPath, 'app-update.yml'))) return;
   setupAutoUpdater();
   try {
     if (autoUpdater && typeof autoUpdater.checkForUpdatesAndNotify === 'function') {
@@ -95,7 +99,7 @@ async function createMainWindow() {
 }
 
 app.whenReady().then(createMainWindow).catch((err) => {
-  logger.error('Failed to initialize Electron app', { error: String(err?.message || err) });
+  (logger || console).error('Failed to initialize Electron app', { error: String(err?.message || err) });
   dialog.showErrorBox('Startup Error', String(err?.message || err));
   app.quit();
 });

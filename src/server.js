@@ -289,6 +289,10 @@ app.use(
   })
 );
 app.use('/uploads', express.static(env.uploadDir));
+for (const file of ['flatpickr.min.css', 'flatpickr.min.js']) {
+  const asset = require.resolve('flatpickr/dist/' + file);
+  app.get('/vendor/' + file, (_, res) => res.sendFile(asset));
+}
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 app.get('/', (req, res) => res.redirect(req.session.user ? '/index.html' : '/login.html'));

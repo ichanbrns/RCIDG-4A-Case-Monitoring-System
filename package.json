@@ -1,12 +1,12 @@
 {
   "name": "case-monitoting-system",
-  "version": "1.1.0",
+  "version": "1.1.2",
   "main": "main.js",
   "scripts": {
     "start": "set ELECTRON_RUN_AS_NODE=& electron .",
     "start:server": "node server.js",
     "dev": "node server.js",
-    "build": "electron-builder",
+    "build": "electron-builder --win nsis --x64 --publish never",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
     "backup:db": "node scripts/backup-db.js",
@@ -21,6 +21,7 @@
     "electron-updater": "^6.8.3",
     "express": "^5.2.1",
     "express-session": "^1.19.0",
+    "flatpickr": "^4.6.13",
     "multer": "^2.1.1",
     "pdfkit": "^0.18.0",
     "sqlite3": "^6.0.1",
@@ -35,20 +36,33 @@
     "supertest": "^7.1.1"
   },
   "build": {
-    "appId": "com.example.casemonitoringsystem",
+    "appId": "ph.rcidg4a.casemonitoring",
     "productName": "Case Monitoring System",
     "directories": {
-      "output": "dist"
+      "output": "dist/v${version}"
     },
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "public/cidg.ico"
     },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "dnlmthw",
-        "repo": "CASE-MONITORING-SYSTEM"
-      }
-    ]
+    "publish": null,
+    "files": [
+      "main.js",
+      "preload.js",
+      "server.js",
+      "src/**/*.js",
+      "public/**/*"
+    ],
+    "asarUnpack": [
+      "node_modules/sqlite3/build/Release/*.node"
+    ],
+    "npmRebuild": false,
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>RCIDG 4A Case Monitoring System</title>
-    <link rel="stylesheet" href="/styles.css?v=20260324d" />
+    <link rel="stylesheet" href="/styles.css?v=20261216" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
   </head>
   <body>
@@ -19,10 +19,10 @@
         </div>
 
         <nav class="menu">
-          <button class="menu-item active" data-view="caseMonitoring">Dashboard</button>
-          <button class="menu-item" data-view="activityLog" data-permission="audit:read">Activity Log</button>
-          <button class="menu-item" data-view="userManagement" data-permission="users:manage">User Management</button>
-          <button class="menu-item danger" id="logoutBtn">Logout</button>
+          <button class="menu-item active" data-view="caseMonitoring"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Dashboard</button>
+          <button class="menu-item" data-view="activityLog" data-permission="audit:read"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg>Activity Log</button>
+          <button class="menu-item" data-view="userManagement" data-permission="users:manage"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 3a4 4 0 0 1 0 8M18 15q4 1 4 6"/></svg>User Management</button>
+          <button class="menu-item danger" id="logoutBtn"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5"/></svg>Logout</button>
         </nav>
       </aside>
 
@@ -39,10 +39,10 @@
         </header>
 
         <section class="summary-grid" id="summaryCards">
-          <div class="summary-card"><h3>Total Cases</h3><p id="totalCases">0</p></div>
-          <div class="summary-card"><h3>On Going Investigation</h3><p id="ongoingInvestigationCount">0</p></div>
-          <div class="summary-card"><h3>Solved</h3><p id="solvedCount">0</p></div>
-          <div class="summary-card"><h3>Cleared</h3><p id="clearedCount">0</p></div>
+          <div class="summary-card"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2zM2 10h20"/></svg><h3>Total Cases</h3><p id="totalCases">0</p></div>
+          <div class="summary-card"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2"/></svg><h3>On Going Investigation</h3><p id="ongoingInvestigationCount">0</p></div>
+          <div class="summary-card"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6"/></svg><h3>Solved</h3><p id="solvedCount">0</p></div>
+          <div class="summary-card"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6"/></svg><h3>Cleared</h3><p id="clearedCount">0</p></div>
         </section>
 
         <section class="card view active" id="caseMonitoring">

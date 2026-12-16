@@ -1,0 +1,54 @@
+{
+  "name": "case-monitoting-system",
+  "version": "1.1.0",
+  "main": "main.js",
+  "scripts": {
+    "start": "set ELECTRON_RUN_AS_NODE=& electron .",
+    "start:server": "node server.js",
+    "dev": "node server.js",
+    "build": "electron-builder",
+    "test": "jest --runInBand",
+    "test:watch": "jest --watch",
+    "backup:db": "node scripts/backup-db.js",
+    "restore:db": "node scripts/restore-db.js",
+    "migrate": "node scripts/migrate.js"
+  },
+  "keywords": [],
+  "author": "RFU4A",
+  "license": "ISC",
+  "description": "CIDG RFU4A Case Monitoring System desktop app",
+  "dependencies": {
+    "electron-updater": "^6.8.3",
+    "express": "^5.2.1",
+    "express-session": "^1.19.0",
+    "multer": "^2.1.1",
+    "pdfkit": "^0.18.0",
+    "sqlite3": "^6.0.1",
+    "winston": "^3.17.0",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "electron": "^26.0.0",
+    "electron-builder": "^24.8.0",
+    "electron-rebuild": "^3.2.9",
+    "jest": "^29.7.0",
+    "supertest": "^7.1.1"
+  },
+  "build": {
+    "appId": "com.example.casemonitoringsystem",
+    "productName": "Case Monitoring System",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "dnlmthw",
+        "repo": "CASE-MONITORING-SYSTEM"
+      }
+    ]
+  }
+}

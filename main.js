@@ -1,0 +1,113 @@
+const { app, BrowserWindow, dialog } = require('electron');
+const path = require('path');
+const logger = require('./src/logger');
+
+if (!app || typeof app.whenReady !== 'function') {
+  throw new Error(
+    'Electron main process APIs are unavailable. Ensure ELECTRON_RUN_AS_NODE is not set and launch using Electron runtime.'
+  );
+}
+
+let mainWindow;
+let autoUpdater;
+
+function setupAutoUpdater() {
+  if (autoUpdater) return;
+
+  try {
+    // attempt to require electron-updater; guard in case of incompatibility
+    ({ autoUpdater } = require('electron-updater'));
+  } catch (err) {
+    logger.warn('electron-updater is not available or failed to load; auto-update disabled', { error: String(err?.message || err) });
+    autoUpdater = null;
+    return;
+  }
+
+  autoUpdater.on('checking-for-update', () => logger.info('[updater] Checking for update...'));
+  autoUpdater.on('update-available', (info) => logger.info('[updater] Update available', { version: info?.version || info }));
+  autoUpdater.on('update-not-available', () => logger.info('[updater] No update available.'));
+  autoUpdater.on('error', (err) => logger.error('[updater] Error', { error: String(err?.message || err) }));
+  autoUpdater.on('download-progress', (p) => {
+    logger.info('[updater] Downloading', { percent: Math.round(p.percent || 0) });
+    // forward progress to renderer if available
+    try { if (mainWindow && mainWindow.webContents) mainWindow.webContents.send('update-download-progress', p); } catch (e) {}
+  });
+  autoUpdater.on('update-downloaded', async () => {
+    try {
+      const { response } = await dialog.showMessageBox(mainWindow, {
+        type: 'info',
+        buttons: ['Install and Restart', 'Later'],
+        defaultId: 0,
+        cancelId: 1,
+        title: 'Update Ready',
+        message: 'A new version has been downloaded. Restart now to install it?'
+      });
+      if (response === 0 && autoUpdater && typeof autoUpdater.quitAndInstall === 'function') {
+        autoUpdater.quitAndInstall();
+      }
+    } catch (e) {
+      logger.error('Failed to prompt for update install', { error: String(e?.message || e) });
+    }
+  });
+}
+
+async function createMainWindow() {
+  process.env.CMS_STORAGE_ROOT = app.getPath('userData');
+  const serverModule = require(path.join(__dirname, 'server.js'));
+  const { startServer } = serverModule;
+  if (typeof startServer !== 'function') {
+    throw new Error('startServer is not a function');
+  }
+  await startServer();
+
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 1024,
+    minHeight: 700,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true
+      ,preload: path.join(__dirname, 'preload.js')
+    }
+  });
+
+  await mainWindow.loadURL('http://localhost:3000/login.html');
+
+  setupAutoUpdater();
+  try {
+    if (autoUpdater && typeof autoUpdater.checkForUpdatesAndNotify === 'function') {
+      // wire simple renderer notifications
+      autoUpdater.on('update-available', (info) => {
+        try { if (mainWindow && mainWindow.webContents) mainWindow.webContents.send('update-available', info); } catch (e) {}
+      });
+      autoUpdater.on('update-not-available', () => {
+        try { if (mainWindow && mainWindow.webContents) mainWindow.webContents.send('update-not-available'); } catch (e) {}
+      });
+
+      autoUpdater.checkForUpdatesAndNotify().catch((err) => logger.error('Auto-update check failed', { error: String(err?.message || err) }));
+    } else {
+      logger.info('Auto-updater is not enabled for this runtime.');
+    }
+  } catch (err) {
+    logger.error('Auto-update invocation failed', { error: String(err?.message || err) });
+  }
+}
+
+app.whenReady().then(createMainWindow).catch((err) => {
+  logger.error('Failed to initialize Electron app', { error: String(err?.message || err) });
+  dialog.showErrorBox('Startup Error', String(err?.message || err));
+  app.quit();
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length === 0) {
+    createMainWindow().catch((err) => {
+      logger.error('Failed to re-open window', { error: String(err?.message || err) });
+    });
+  }
+});

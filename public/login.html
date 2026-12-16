@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CIDG RFU4A Case Monitoring System - Login</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body class="login-page">
+    <div class="login-card">
+      <div class="logo-circle">
+        <img src="CIDG%20LOGO.svg" alt="System Logo" id="system-logo">
+      </div>
+      <h1>CIDG RFU4A</h1>
+      <p>Case Monitoring System</p>
+      <p class="section-label">Investigation Section</p>
+
+      <form id="loginForm">
+        <label>Username</label>
+        <input id="username" required />
+
+        <label>Password</label>
+        <input id="password" type="password" required />
+
+        <button type="submit" class="btn primary full">Login</button>
+      </form>
+
+      <small class="hint">Default Admin: admin / admin123 | Investigator: investigator / invest123</small>
+      <p id="loginError" class="error"></p>
+    </div>
+
+    <script>
+      const form = document.getElementById('loginForm');
+      const loginError = document.getElementById('loginError');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        loginError.textContent = '';
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          loginError.textContent = data.message || 'Login failed';
+          return;
+        }
+        location.href = '/index.html';
+      });
+    </script>
+  </body>
+</html>

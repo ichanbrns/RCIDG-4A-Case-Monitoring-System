@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CIDG RFU4A Case Monitoring System</title>
+    <link rel="stylesheet" href="/styles.css?v=20260324d" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
+  </head>
+  <body>
+    <div class="app-layout">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="logo-circle">
+            <img src="CIDG%20LOGO.svg" alt="System Logo" id="system-logo">
+          </div>
+          <h2>CIDG RFU4A</h2>
+          <p>Case Monitoring System</p>
+        </div>
+
+        <nav class="menu">
+          <button class="menu-item active" data-view="caseMonitoring">Dashboard</button>
+          <button class="menu-item" data-view="activityLog" data-permission="audit:read">Activity Log</button>
+          <button class="menu-item" data-view="userManagement" data-permission="users:manage">User Management</button>
+          <button class="menu-item danger" id="logoutBtn">Logout</button>
+        </nav>
+      </aside>
+
+      <main class="main-content">
+        <header class="top-title">
+          <div>
+            <h1>Dashboard</h1>
+            <p id="welcomeText"></p>
+            <p id="roleHint" class="hint"></p>
+          </div>
+        </header>
+
+        <header>
+        </header>
+
+        <section class="summary-grid" id="summaryCards">
+          <div class="summary-card"><h3>Total Cases</h3><p id="totalCases">0</p></div>
+          <div class="summary-card"><h3>On Going Investigation</h3><p id="ongoingInvestigationCount">0</p></div>
+          <div class="summary-card"><h3>Solved</h3><p id="solvedCount">0</p></div>
+          <div class="summary-card"><h3>Cleared</h3><p id="clearedCount">0</p></div>
+        </section>
+
+        <section class="card view active" id="caseMonitoring">
+          <div class="filter-bar">
+            <input type="text" id="search" placeholder="Search records..." />
+            <select id="priorityFilter"></select>
+            <select id="statusFilter"></select>
+            <input type="text" id="senderFilter" placeholder="Sender" />
+            <input type="text" id="investigatorFilter" placeholder="Investigator on Case / In-Charge" />
+            <select id="monthFilter"></select>
+            <select id="yearFilter"></select>
+            <select id="sortField"></select>
+            <select id="sortDirection"></select>
+            <input type="date" id="dateFrom" />
+            <input type="date" id="dateTo" />
+          </div>
+
+          <div class="toolbar">
+            <div>
+              <button type="button" class="btn primary" id="newRecordBtn" data-permission="cases:write">+ New Record</button>
+              <button type="button" class="btn" id="refreshBtn">Refresh</button>
+              <button type="button" class="btn" id="clearViewBtn">Clear View</button>
+              <button type="button" class="btn" id="resetFiltersBtn">Reset Filters</button>
+            </div>
+            <div data-permission="reports:generate">
+              <button type="button" class="btn" id="exportPdfBtn">Export PDF</button>
+              <button type="button" class="btn" id="exportCsvBtn">Export CSV</button>
+              <button type="button" class="btn" id="exportXlsxBtn">Export Excel</button>
+            </div>
+          </div>
+
+          <div class="hint" id="navigationHint">
+            Tip: Click a row to open it. Users with write access can edit/update records from the side panel.
+          </div>
+
+          <div class="record-meta pagination-meta">
+            <span id="recordCount">0 records</span>
+            <div class="pagination-controls">
+              <label>Rows
+                <select id="pageSize">
+                  <option value="10">10</option>
+                  <option value="25" selected>25</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                </select>
+              </label>
+              <button type="button" class="btn" id="prevPageBtn">Prev</button>
+              <span id="pageInfo">Page 1 / 1</span>
+              <button type="button" class="btn" id="nextPageBtn">Next</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="dashboard-table">
+              <thead>
+                <tr>
+                  <th>Datetime Received</th>
+                  <th>Sender</th>
+                  <th>Subject</th>
+                  <th>Nature of Complaint</th>
+                  <th>Case Type</th>
+                  <th>Target Date of Sender</th>
+                  <th>Referred To</th>
+                  <th>Target Date</th>
+                  <th>Date Referred</th>
+                  <th>Action Taken</th>
+                  <th>Status</th>
+                  <th>Remarks</th>
+                  <th>DTPO</th>
+                  <th>Victim</th>
+                  <th>Suspect</th>
+                  <th>Synopsis / Updates / Narrative</th>
+                  <th>Investigator on Case / In-Charge</th>
+                  <th>Uploading of Files</th>
+                </tr>
+              </thead>
+              <tbody id="casesBody"></tbody>
+            </table>
+            <div class="empty-state" id="emptyState">No records found. Try adjusting your filters or add a new record.</div>
+          </div>
+        </section>
+
+        <section class="card view" id="activityLog">
+          <h2>Activity Log</h2>
+          <div class="table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Action Performed</th>
+                  <th>Affected Record</th>
+                  <th>Date and Time</th>
+                </tr>
+              </thead>
+              <tbody id="activityBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card view" id="userManagement">
+          <h2>User Management</h2>
+          <form id="newUserForm" class="grid-2" style="margin-bottom:10px;">
+            <label>Username*<input id="newUsername" required /></label>
+            <label>Full Name*<input id="newFullName" required /></label>
+            <label>Password*<input id="newPassword" type="password" required /></label>
+            <label>Role*
+              <select id="newRole" required>
+                <option>Admin</option>
+                <option>Staff</option>
+                <option>User</option>
+              </select>
+            </label>
+            <div>
+              <button type="submit" class="btn primary">Create User</button>
+            </div>
+          </form>
+          <div class="table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th>Full Name</th>
+                  <th>Role</th>
+                  <th>Created</th>
+                </tr>
+              </thead>
+              <tbody id="usersBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Update notification -->
+    <div id="updateBanner" class="update-banner hidden">
+      <span id="updateMessage">Update available</span>
+      <progress id="updateProgress" max="100" value="0"></progress>
+      <button id="dismissUpdateBtn" class="btn">Dismiss</button>
+    </div>
+
+    <div class="side-panel-overlay hidden" id="casePanelOverlay">
+      <div class="side-panel">
+        <div class="modal-header">
+          <h3 id="caseModalTitle">New Case Record</h3>
+          <button class="close-btn" id="closeCasePanelBtn">×</button>
+        </div>
+        <form id="caseForm" novalidate>
+          <input type="hidden" id="caseId" />
+          <div class="grid-2">
+            <label>Datetime Received*<input id="datetime_received" type="datetime-local" required /></label>
+            <label>Sender*<input id="sender" required /></label>
+            <label>Subject*<input id="subject" required /></label>
+            <label>Nature of Complaint*<input id="nature_of_complaint" required /></label>
+            <label>Case Type*
+              <select id="priority_level" required></select>
+            </label>
+            <label>Target Date of Sender<input id="target_date_sender" type="date" /></label>
+            <label>Referred To<input id="referred_to" /></label>
+            <label>Target Date<input id="target_date" type="date" /></label>
+            <label>Date Referred<input id="date_referred" type="date" /></label>
+            <label>Status*
+              <select id="status" required></select>
+            </label>
+            <label>DTPO<input id="dtpo" /></label>
+            <label>Victim<input id="victim" /></label>
+            <label>Suspect<input id="suspect" /></label>
+            <label>Investigator on Case / In-Charge*<input id="investigator_in_charge" required /></label>
+          </div>
+
+          <label>Action Taken<textarea id="action_taken"></textarea></label>
+          <label>Synopsis / Updates / Narrative<textarea id="synopsis"></textarea></label>
+          <label>Remarks (Required when status is Solved/Cleared)<textarea id="remarks"></textarea></label>
+
+          <label>Attachments / Supporting Documents
+            <input id="attachments" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/jpeg,image/png" />
+          </label>
+          <small class="hint">You can select multiple files (PDF, DOC, DOCX, XLS, XLSX, JPG, JPEG, PNG). You may also select files multiple times before saving.</small>
+          <div id="newAttachmentsList" class="attachment-list"></div>
+          <div id="existingAttachments" class="attachment-list"></div>
+          <div id="formMessage" class="form-message"></div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn primary" id="saveCaseBtn">Save</button>
+            <button type="button" class="btn" id="updateCaseBtn">Update</button>
+            <button type="button" class="btn" id="deleteCaseBtn">Delete</button>
+            <button type="button" class="btn" id="cancelCasePanelBtn">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal hidden" id="clearViewModal">
+      <div class="modal-content clear-view-content">
+        <div class="modal-header">
+          <h3>Expanded Table View</h3>
+          <button class="close-btn" id="closeClearViewBtn">×</button>
+        </div>
+        <div class="table-wrap clear-view-table-wrap">
+          <table class="clear-view-table">
+            <thead>
+              <tr>
+                <th>Datetime Received</th>
+                <th>Sender</th>
+                <th>Subject</th>
+                <th>Nature of Complaint</th>
+                <th>Case Type</th>
+                <th>Target Date of Sender</th>
+                <th>Referred To</th>
+                <th>Target Date</th>
+                <th>Date Referred</th>
+                <th>Action Taken</th>
+                <th>Status</th>
+                <th>Remarks</th>
+                <th>DTPO</th>
+                <th>Victim</th>
+                <th>Suspect</th>
+                <th>Synopsis / Updates / Narrative</th>
+                <th>Investigator on Case / In-Charge</th>
+                <th>Uploading of Files</th>
+              </tr>
+            </thead>
+            <tbody id="clearCasesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <script src="/app.js?v=20260324d"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <div id="toast" class="toast"></div>
+    <div id="globalLoader" class="global-loader hidden">Loading...</div>
+  </body>
+</html>

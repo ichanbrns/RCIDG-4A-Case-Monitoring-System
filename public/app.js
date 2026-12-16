@@ -49,7 +49,9 @@ function installClearButtons(ids) {
     btn.type = 'button';
     btn.className = 'btn clear-date-btn';
     btn.textContent = 'Clear';
-    btn.style.marginLeft = '6px';
+    const field = el.closest('.filter-field');
+    if (field) btn.setAttribute('aria-label', 'Clear ' + field.querySelector('label').textContent);
+    else btn.style.marginLeft = '6px';
     btn.dataset.target = id;
     btn.addEventListener('click', () => {
       try {
@@ -213,12 +215,12 @@ function initFilterInputs() {
   qs('yearFilter').innerHTML = `<option value="">All Years</option>${years.map((v) => `<option>${v}</option>`).join('')}`;
 
   qs('sortField').innerHTML = `
-    <option value="updated_at">Sort: Date Updated</option>
-    <option value="datetime_received">Sort: Datetime Received</option>
-    <option value="sender">Sort: Sender</option>
-    <option value="subject">Sort: Subject</option>
-    <option value="status">Sort: Status</option>
-    <option value="priority_level">Sort: Case Type</option>
+    <option value="updated_at">Date Updated</option>
+    <option value="datetime_received">Datetime Received</option>
+    <option value="sender">Sender</option>
+    <option value="subject">Subject</option>
+    <option value="status">Status</option>
+    <option value="priority_level">Case Type</option>
   `;
   qs('sortDirection').innerHTML = `
     <option value="desc">Descending</option>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>RCIDG 4A Case Monitoring System</title>
-    <link rel="stylesheet" href="/styles.css?v=20261216d" />
+    <link rel="stylesheet" href="/styles.css?v=20261216e" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
   </head>
   <body>
@@ -216,7 +216,7 @@
       <button id="dismissUpdateBtn" class="btn">Dismiss</button>
     </div>
 
-    <div class="side-panel-overlay hidden" id="casePanelOverlay">
+    <div class="record-dialog hidden" id="casePanelOverlay">
       <div class="side-panel" role="dialog" aria-labelledby="caseModalTitle">
         <div class="modal-header">
           <h3 id="caseModalTitle" tabindex="-1">New Case Record</h3>
@@ -253,9 +253,9 @@
           <div class="attachment-picker">
             <input id="attachments" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/jpeg,image/png" />
             <div id="newAttachmentsList" class="attachment-list" aria-live="polite"></div>
+            <div id="existingAttachments" class="attachment-list"></div>
           </div>
           <small class="hint">You can select multiple files (PDF, DOC, DOCX, XLS, XLSX, JPG, JPEG, PNG). You may also select files multiple times before saving.</small>
-          <div id="existingAttachments" class="attachment-list"></div>
           <div id="formMessage" class="form-message"></div>
 
           <div class="form-actions">
@@ -304,7 +304,7 @@
       </div>
     </div>
 
-    <script src="/app.js?v=20261216c"></script>
+    <script src="/app.js?v=20261216e"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <div id="toast" class="toast"></div>
     <div id="globalLoader" class="global-loader hidden">Loading...</div>

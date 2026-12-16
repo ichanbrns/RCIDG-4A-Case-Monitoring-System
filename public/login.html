@@ -3,52 +3,63 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CIDG RFU4A Case Monitoring System - Login</title>
-    <link rel="stylesheet" href="/styles.css" />
+    <title>RCIDG 4A Case Monitoring System - Login</title>
+    <link rel="stylesheet" href="/login.css" />
   </head>
-  <body class="login-page">
-    <div class="login-card">
-      <div class="logo-circle">
-        <img src="CIDG%20LOGO.svg" alt="System Logo" id="system-logo">
-      </div>
-      <h1>CIDG RFU4A</h1>
-      <p>Case Monitoring System</p>
-      <p class="section-label">Investigation Section</p>
-
-      <form id="loginForm">
-        <label>Username</label>
-        <input id="username" required />
-
-        <label>Password</label>
-        <input id="password" type="password" required />
-
-        <button type="submit" class="btn primary full">Login</button>
-      </form>
-
-      <small class="hint">Default Admin: admin / admin123 | Investigator: investigator / invest123</small>
-      <p id="loginError" class="error"></p>
+  <body class="login">
+    <div class="login__image" aria-hidden="true">
+      <img src="/login-bg.png" alt="" />
     </div>
+    <main class="login__panel">
+      <div class="login__card">
+        <div class="seal-wrap">
+          <img class="login__seal" src="/CIDG%20LOGO.svg" alt="CIDG Seal" />
+        </div>
+        <h1>RCIDG 4A</h1>
+        <p class="login__subtitle">Case Monitoring System</p>
+        <form id="loginForm" class="login__form">
+          <div id="loginError" class="form-panel__error" role="alert"></div>
+          <label>Username
+            <input id="username" placeholder="Enter Your Username" autocomplete="username" required />
+          </label>
+          <label>Password
+            <input id="password" type="password" autocomplete="current-password" required />
+          </label>
+          <button type="submit">Sign In</button>
+        </form>
+      </div>
+    </main>
 
     <script>
       const form = document.getElementById('loginForm');
       const loginError = document.getElementById('loginError');
+      const button = form.querySelector('button');
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (button.disabled) return;
         loginError.textContent = '';
-        const username = document.getElementById('username').value.trim();
-        const password = document.getElementById('password').value;
-
-        const res = await fetch('/api/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password })
-        });
-        if (!res.ok) {
+        button.disabled = true;
+        button.textContent = 'Checking Credentials...';
+        try {
+          const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              username: document.getElementById('username').value.trim(),
+              password: document.getElementById('password').value
+            })
+          });
+          if (res.ok) {
+            location.href = '/index.html';
+            return;
+          }
           const data = await res.json().catch(() => ({}));
           loginError.textContent = data.message || 'Login failed';
-          return;
+        } catch {
+          loginError.textContent = 'Could not reach the server. Please try again.';
         }
-        location.href = '/index.html';
+        button.disabled = false;
+        button.textContent = 'Sign In';
       });
     </script>
   </body>

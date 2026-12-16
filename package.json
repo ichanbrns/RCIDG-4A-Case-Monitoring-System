@@ -16,7 +16,7 @@
   "keywords": [],
   "author": "RFU4A",
   "license": "ISC",
-  "description": "CIDG RFU4A Case Monitoring System desktop app",
+  "description": "RCIDG 4A Case Monitoring System desktop app",
   "dependencies": {
     "electron-updater": "^6.8.3",
     "express": "^5.2.1",

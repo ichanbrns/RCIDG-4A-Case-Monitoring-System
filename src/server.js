@@ -736,7 +736,7 @@ async function startServer(port = PORT) {
   await runMigrations();
   await new Promise((resolve) => {
     serverInstance = app.listen(port, () => {
-      logger.info(`CIDG RFU4A Case Monitoring System running at http://localhost:${port}`);
+      logger.info(`RCIDG 4A Case Monitoring System running at http://localhost:${port}`);
       resolve();
     });
   });

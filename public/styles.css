@@ -465,16 +465,6 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
 .update-banner.hidden { display: none }
 .update-banner progress { width: 140px; height: 12px; }
 
-.login-page { min-height: 100vh; display: grid; place-items: center; }
-.login-card {
-  width: min(420px, 95%);
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 22px;
-  text-align: center;
-}
-.section-label { color: #27539b; font-weight: 600; }
 .hint { color: var(--muted); display: block; margin-top: 8px; }
 .error { color: #ad2323; min-height: 18px; }
 .full { width: 100%; }

@@ -25,6 +25,25 @@ describe('Case CRUD integration', () => {
     await run('DELETE FROM referred_cases');
   });
 
+  test('returns client errors for oversized, excessive and unsupported attachments', async () => {
+    const agent = request.agent(app);
+    await agent.post('/api/login').send({ username: 'investigator', password: 'invest123' }).expect(200);
+    const large = await agent.post('/api/cases')
+      .attach('attachments', Buffer.alloc(15 * 1024 * 1024), 'large.pdf')
+      .expect(413);
+    expect(large.body.error.code).toBe('LIMIT_FILE_SIZE');
+
+    const batch = agent.put('/api/cases/1');
+    for (let i = 0; i < 21; i++) batch.attach('attachments', Buffer.from('test'), i + '.pdf');
+    const excessive = await batch.expect(413);
+    expect(excessive.body.error.code).toBe('LIMIT_FILE_COUNT');
+
+    const unsupported = await agent.post('/api/cases')
+      .attach('attachments', Buffer.from('test'), 'unsupported.txt')
+      .expect(415);
+    expect(unsupported.body.error.code).toBe('UNSUPPORTED_ATTACHMENT');
+  }, 15000);
+
   test('staff can create, update and soft-delete a case', async () => {
     const agent = request.agent(app);
     await agent.post('/api/login').send({ username: 'investigator', password: 'invest123' }).expect(200);

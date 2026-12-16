@@ -6,6 +6,7 @@ const session = require('express-session');
 const PDFDocument = require('pdfkit');
 const XLSX = require('xlsx');
 const crypto = require('crypto');
+const { once } = require('node:events');
 
 const { env, constants } = require('./config');
 const logger = require('./logger');
@@ -258,13 +259,14 @@ const storage = multer.diskStorage({
   }
 });
 
+const uploadLimits = { files: 20, fileSize: 15 * 1024 * 1024 };
 const upload = multer({
   storage,
-  limits: { files: 20, fileSize: 15 * 1024 * 1024 },
+  limits: uploadLimits,
   fileFilter: (_, file, cb) => {
     const ext = path.extname(String(file.originalname || '').toLowerCase());
     if (!constants.allowedAttachmentExtensions.has(ext)) {
-      return cb(new Error('Unsupported file type. Allowed: PDF, DOC, DOCX, XLS, XLSX, JPG, JPEG, PNG'));
+      return cb(Object.assign(new Error('Unsupported file type. Allowed: PDF, DOC, DOCX, XLS, XLSX, JPG, JPEG, PNG'), { code: 'UNSUPPORTED_ATTACHMENT' }));
     }
     return cb(null, true);
   }
@@ -399,7 +401,7 @@ app.get('/api/cases/:id', requirePermissions('cases:read'), async (req, res, nex
   }
 });
 
-app.post('/api/cases', requirePermissions('cases:write'), upload.array('attachments', 20), async (req, res, next) => {
+app.post('/api/cases', requirePermissions('cases:write'), upload.array('attachments', uploadLimits.files), async (req, res, next) => {
   try {
     const payload = normalizeCasePayload(req.body);
     const err = validateCase(payload);
@@ -445,7 +447,7 @@ app.post('/api/cases', requirePermissions('cases:write'), upload.array('attachme
   }
 });
 
-app.put('/api/cases/:id', requirePermissions('cases:write'), upload.array('attachments', 20), async (req, res, next) => {
+app.put('/api/cases/:id', requirePermissions('cases:write'), upload.array('attachments', uploadLimits.files), async (req, res, next) => {
   try {
     const current = await get(`SELECT * FROM referred_cases WHERE id=?`, [req.params.id]);
     if (!current) return apiError(res, 404, 'CASE_NOT_FOUND', 'Not found');
@@ -724,23 +726,31 @@ app.get('/api/cases/:id/report.pdf', requirePermissions('reports:generate'), asy
 });
 
 app.use((err, req, res, next) => {
-  logger.error('Unhandled error', { path: req.path, message: err.message, stack: err.stack });
   if (res.headersSent) return next(err);
+  if (err.code === 'UNSUPPORTED_ATTACHMENT') return apiError(res, 415, err.code, err.message);
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return apiError(res, 413, err.code, 'Each file must be under ' + uploadLimits.fileSize / 1048576 + ' MB.');
+    }
+    if (err.code === 'LIMIT_FILE_COUNT') {
+      return apiError(res, 413, err.code, 'Choose at most ' + uploadLimits.files + ' new files per save.');
+    }
+    return apiError(res, 400, err.code, err.message);
+  }
+  logger.error('Unhandled error', { path: req.path, message: err.message, stack: err.stack });
   return apiError(res, 500, 'INTERNAL_ERROR', err.message || 'Server error');
 });
 
 let serverInstance;
 
-async function startServer(port = PORT) {
-  if (serverInstance) return serverInstance;
+async function startServer(port = PORT, host) {
+  if (serverInstance?.listening) return serverInstance;
   await runMigrations();
-  await new Promise((resolve) => {
-    serverInstance = app.listen(port, () => {
-      logger.info(`RCIDG 4A Case Monitoring System running at http://localhost:${port}`);
-      resolve();
-    });
-  });
-  return serverInstance;
+  const server = app.listen(port, host);
+  await once(server, 'listening');
+  serverInstance = server;
+  logger.info('RCIDG 4A Case Monitoring System listening on port ' + server.address().port);
+  return server;
 }
 
 if (require.main === module) {

@@ -30,6 +30,22 @@ afterAll(async () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+test('confirmed uploads follow the same user across sign-ins and cancellation clears checkpoints', async () => {
+  const id = randomUUID();
+  await agent.put(route(id)).send({ fields: payload, caseId: '', files: [{ name: 'note.pdf', size: 3 }] }).expect(201);
+  await put(agent, id, 0, 0, Buffer.from('abc')).expect(200);
+  const next = request.agent(app);
+  await next.post('/api/login').send({ username: 'investigator', password: 'invest123' }).expect(200);
+  expect((await next.get('/api/upload-batches')).body).toMatchObject([{ id, fields: payload, files: [{ offset: 3 }] }]);
+  const other = request.agent(app);
+  await other.post('/api/login').send({ username: 'admin', password: 'admin123' }).expect(200);
+  expect((await other.get('/api/upload-batches')).body).toEqual([]);
+  await other.delete(route(id)).expect(404);
+  await next.delete(route(id)).expect(204);
+  expect((await agent.get('/api/upload-batches')).body).toEqual([]);
+  expect(await get('SELECT id FROM pending_uploads WHERE id=?', [id])).toBeUndefined();
+});
+
 test('inclusive 1 GiB for one or many files with no 20-file limit', async () => {
   expect(batchBytes).toBe(1073741824);
   const whole = [{ name: 'one.pdf', size: batchBytes }];

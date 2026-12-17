@@ -6,9 +6,16 @@ const express = require('express');
 const { env, constants } = require('./config');
 const { batchBytes, chunkBytes } = require('../public/upload-policy');
 const logger = require('./logger');
+const checkpoints = require('./upload-checkpoints');
+const sources = require('./upload-sources');
+
 const batches = new Map();
-const staging = path.join(env.storageRoot, '.cms-upload-parts');
-const validId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+const { staging, validId } = checkpoints;
+let recovered;
+function recover() {
+  recovered ||= checkpoints.recover(batches);
+  return recovered;
+}
 const expiry = 60 * 60 * 1000;
 
 function fail(status, code, message) {
@@ -32,13 +39,16 @@ async function removeParts(batch) {
 }
 
 async function discard(batch) {
+  await checkpoints.cancel(batch);
   batches.delete(batch.id);
   await removeParts(batch);
 }
 
 function lookup(req, id) {
   const batch = batches.get(id);
-  if (!batch || batch.owner !== req.sessionID) fail(404, 'BATCH_EXPIRED', 'Upload expired. Please save again.');
+  const owned = batch?.job ? batch.job.user === req.session.user.id && batch.job.username === req.session.user.username
+    : batch?.owner === req.sessionID;
+  if (!owned) fail(404, 'BATCH_EXPIRED', 'Upload expired. Please save again.');
   if (batch.busy) fail(503, 'BATCH_BUSY', 'Upload is still processing.');
   batch.touched = Date.now();
   return batch;
@@ -68,6 +78,7 @@ async function begin(req, res) {
   batches.set(id, batch);
   try {
     await fsp.mkdir(dir);
+    if (req.body.fields !== undefined) await checkpoints.create(batch, req, list);
     batch.busy = false;
     res.status(201).json({ id });
   } catch (err) {
@@ -81,8 +92,10 @@ async function acceptChunk(req, res) {
   const batch = lookup(req, req.params.id);
   const file = batch.files[Number(req.params.index)];
   const offset = Number(req.params.offset);
+  const local = req.method === 'POST';
   if (batch.result || !file || !Number.isSafeInteger(offset) || offset < 0 || offset >= file.size ||
-      offset % chunkBytes || !Buffer.isBuffer(req.body) || req.body.length !== Math.min(chunkBytes, file.size - offset)) {
+      offset % chunkBytes || (local ? !file.local : !Buffer.isBuffer(req.body) ||
+      req.body.length !== Math.min(chunkBytes, file.size - offset))) {
     fail(400, 'INVALID_CHUNK', 'Unexpected upload chunk or size.');
   }
   if (offset > file.offset) fail(409, 'MISSING_CHUNK', 'A previous chunk is missing.');
@@ -90,7 +103,7 @@ async function acceptChunk(req, res) {
   if (offset === file.offset) {
     batch.busy = true;
     try {
-      const data = req.body;
+      const data = local ? await sources.read(file, offset, Math.min(chunkBytes, file.size - offset)) : req.body;
       const handle = await fsp.open(file.path, offset ? 'r+' : 'w');
       try {
         let written = 0;
@@ -99,9 +112,9 @@ async function acceptChunk(req, res) {
           if (!result.bytesWritten) throw new Error('Could not write attachment.');
           written += result.bytesWritten;
         }
-        await handle.sync();
+        if (batch.job) await handle.sync();
       } finally { await handle.close(); }
-      file.offset += data.length;
+      await checkpoints.acknowledge(batch, file, offset + data.length);
     } finally { batch.busy = false; }
   }
   res.json({ offset: file.offset });
@@ -135,6 +148,7 @@ async function claim(req, action) {
 async function complete(batch, result) {
   // Keep only a small receipt for retries if the final response was lost.
   batch.result = result;
+  batch.job = null;
   batch.files = [];
   batch.manifest = null;
   batch.busy = false;
@@ -145,11 +159,17 @@ function mount(app, auth, write, limiter, chunkLimiter) {
   fs.mkdirSync(staging, { recursive: true });
   setInterval(() => {
     for (const batch of batches.values()) {
-      if (!batch.busy && Date.now() - batch.touched > expiry) discard(batch);
+      if (!batch.job && !batch.busy && Date.now() - batch.touched > expiry) discard(batch);
     }
   }, 60000).unref();
 
   const route = '/api/upload-batches/:id';
+  app.use('/api/upload-batches', auth, write, async (req, res, next) => {
+    await recover();
+    next();
+  });
+  app.get('/api/upload-batches', limiter, (req, res) => res.json(checkpoints.pending(batches, req)));
+  app.post(route + '/:index/:offset', chunkLimiter, acceptChunk);
   app.put(route, auth, write, limiter, begin);
   // Chunk requests have a separate budget so large transfers cannot consume the dashboard quota.
   app.put(route + '/:index/:offset', auth, write, chunkLimiter, express.raw({
@@ -166,4 +186,10 @@ function transferring() {
   return Array.from(batches.values()).some(batch => !batch.result && (batch.busy || Date.now() - batch.touched < 60000));
 }
 
-module.exports = { mount, claim, complete, discard, validateName, filename, transferring };
+async function drain() {
+  while (Array.from(batches.values()).some(batch => batch.busy)) {
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
+}
+
+module.exports = { mount, recover, claim, complete, discard, validateName, filename, transferring, drain };

@@ -765,6 +765,8 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
 #transferStage { margin-top: 8px; color: #475569; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 #transferProgress { display: block; width: 100%; height: 14px; margin: 8px 0; accent-color: #175cb0; }
 #transferAmount { font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 600; }
+#transferNote { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: #475569; overflow-wrap: anywhere; }
+#retryUpload[hidden] { display: none; }
 #uploadError { color: var(--danger); font-weight: 600; overflow-wrap: anywhere; }
 .record-dialog .file-size { white-space: nowrap; color: var(--muted); font-weight: 400; }
 .record-dialog .attachment-item {

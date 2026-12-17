@@ -195,7 +195,16 @@ Select up to 1 GB (1,024 MB or 1,073,741,824 bytes) of new files per save. The l
 
 After confirmation, the form minimizes and a progress panel shows the current file, percentage and remaining size. You can search, filter and view reports while the upload runs. Finish or cancel the current upload before opening another record, signing out or running a backup. Cancellation is unavailable during the final save.
 
-Each 4 MB chunk is acknowledged separately. Temporary connection failures retry up to four times. Keep the app open until the transfer finishes.
+Wait for **Progress saved** before closing. Starting with version 1.1.5, reopening the app and signing in as the same user automatically resumes confirmed saves from their last completed 4 MB chunk. Temporary connection failures retry up to four times. An interrupted chunk may repeat. An unconfirmed form or an upload started in an older version cannot resume this way.
+
+- **Desktop** keeps a reference to each original file. Keep the files in place and unchanged until the save finishes. If a drive disconnects or a file changes, the upload pauses. Reconnect the drive or restore the original file and choose **Retry upload**.
+- **Browser** saves a temporary copy in IndexedDB before starting. Reopen the same address in the same browser profile. Allow enough storage for the copy and keep site data intact.
+- **Cancel** discards the checkpoint. In the original session the form still has the selection. After a restart, canceling discards the pending changes. The previous saved case remains intact.
+- Checkpoints and staged files under **.cms-upload-parts** are local to the active storage folder. Keep this folder protected alongside the database. Backups exclude pending uploads and restoring a backup replaces the current queue. Large attachments increase the disk space required for complete backups.
+
+Run **node scripts/check-upload-resume.js** to test desktop restarts, recovery after forced shutdown and a disconnected source. Pass **--browser** to test browser storage across processes.
+
+To exercise real transfer sizes with temporary test data, run the Electron script **scripts/check-uploads.js** for one file or pass **--multi** for 32 files. Both tests write and verify a full 1 GB.
 
 ## Storage, backup and recovery
 

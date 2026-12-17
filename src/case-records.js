@@ -47,10 +47,17 @@ function attachments(current, keep, files) {
 }
 
 // payload contains only fixed, server-defined keys from normalizeCasePayload.
-async function saveCase({ action, id, payload, keep, files, username, audit }) {
+async function saveCase({ action, id, payload, keep, files, username, audit, pendingId, expectedVersion }) {
   return transaction(async tx => {
     const current = action === 'CREATE' ? null : await tx.get('SELECT * FROM referred_cases WHERE id=?', [id]);
     if (action !== 'CREATE' && !current) rejectCase(404, 'CASE_NOT_FOUND', 'Case not found.');
+    if (expectedVersion && current?.updated_at !== expectedVersion) {
+      rejectCase(409, 'CASE_CHANGED', 'The case changed during the upload. Review the current record before saving.');
+    }
+    if (pendingId) {
+      const removed = await tx.run('DELETE FROM pending_uploads WHERE id=?', [pendingId]);
+      if (!removed.changes) rejectCase(409, 'UPLOAD_CLOSED', 'This upload has already finished or been canceled.');
+    }
     const restoring = action === 'RESTORE';
     if (current && Boolean(current.archived) !== restoring) {
       rejectCase(409, 'CASE_STATE', restoring ? 'This case is already active.' : 'Restore the archived case before editing it.');

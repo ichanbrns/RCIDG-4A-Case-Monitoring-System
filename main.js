@@ -61,6 +61,18 @@ async function createMainWindow() {
     throw new Error('startServer is not a function');
   }
   const server = await startServer(0, '127.0.0.1');
+  // Let a write already in flight finish its checkpoint before closing SQLite.
+  app.once('will-quit', event => {
+    event.preventDefault();
+    server.close();
+    const timeout = setTimeout(() => app.quit(), 5000);
+    require('./src/upload-batches').drain().then(() => {
+      require('./src/db').db.close(() => {
+        clearTimeout(timeout);
+        setImmediate(() => app.quit());
+      });
+    });
+  });
 
   mainWindow = new BrowserWindow({
     icon: path.join(__dirname, 'public', 'cidg.ico'),
@@ -76,10 +88,11 @@ async function createMainWindow() {
   });
 
   const origin = 'http://127.0.0.1:' + server.address().port;
+  require('./src/upload-sources').registerSources(mainWindow, origin, require('electron').ipcMain);
   mainWindow.webContents.on('will-prevent-unload', event => {
     const choice = dialog.showMessageBoxSync(mainWindow, {
       type: 'warning', message: 'An attachment upload is still in progress.',
-      detail: 'Leaving now can interrupt the save. Keep the app open to finish.',
+      detail: 'The upload is still being prepared. Wait for progress to begin before closing to enable automatic resumption.',
       buttons: ['Keep uploading', 'Leave anyway'], defaultId: 0, cancelId: 0
     });
     if (choice === 1) event.preventDefault();

@@ -55,7 +55,9 @@ test('default storage uses the Windows desktop folder and respects overrides', (
 });
 
 test('round trip restores archived records, binary and extra files, with reversible safety copy', async () => {
+  await query("INSERT INTO pending_uploads(id,user_id,offsets) VALUES ('example',1,'[0]')");
   const folder = backup();
+  expect(await query('SELECT id FROM pending_uploads')).toEqual([{ id: 'example' }]);
   await query('DELETE FROM case_history');
   await query("UPDATE referred_cases SET subject='Changed'");
   fs.writeFileSync(path.join(uploads, 'new.jpg'), 'new');
@@ -63,6 +65,7 @@ test('round trip restores archived records, binary and extra files, with reversi
   run('scripts/restore-db.js', folder);
   expect(await query('SELECT subject, archived FROM referred_cases')).toEqual([{ subject: 'Subject', archived: 1 }]);
   expect(await query('SELECT action FROM case_history')).toEqual([{ action: 'ARCHIVE' }]);
+  expect(await query('SELECT id FROM pending_uploads')).toEqual([]);
   expect(fs.readFileSync(path.join(uploads, 'test.pdf'))).toEqual(Buffer.from([0, 24, 255]));
   expect(fs.readdirSync(uploads).sort()).toEqual(['extra.png', 'test.pdf']);
   const safety = path.join(root, 'backups', fs.readdirSync(path.join(root, 'backups'))[0]);

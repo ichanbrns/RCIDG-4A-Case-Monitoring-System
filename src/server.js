@@ -489,6 +489,7 @@ function caseAction(action) {
       }
       const row = await saveCase({
         action, id: req.params.id, payload, files, username: req.session.user.username,
+        pendingId: batch?.job && batch.id, expectedVersion: batch?.job?.version,
         keep: body.keep_attachments === undefined ? undefined : parseJsonArray(body.keep_attachments, null),
         audit: (write, record) => logAudit(req, {
           action: 'CASE_' + action, module: 'cases', affectedRecordId: record.id, recordLabel: record.control_no
@@ -753,6 +754,7 @@ let serverInstance;
 async function startServer(port = PORT, host = '127.0.0.1') {
   if (serverInstance?.listening) return serverInstance;
   await runMigrations();
+  await batches.recover();
   const server = app.listen(port, host);
   await once(server, 'listening');
   serverInstance = server;

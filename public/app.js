@@ -212,6 +212,7 @@ function beginDraft() {
 
 // Capture the last keystroke on refresh without writing case data on every input.
 function storeDraft() {
+  if (activeUpload?.durable) return;
   if (!draftBaseline || !hasPermission('cases:write')) return;
   const changes = Object.fromEntries(draftFields()
     .filter(field => field.value !== draftBaseline.fields[field.id])
@@ -1071,6 +1072,8 @@ function bindEvents() {
 
   qs('attachments').addEventListener('change', (e) => {
     if (!e.target.files.length) return;
+    const tickets = window.uploadSources?.capture() || [];
+    Array.from(e.target.files).forEach((file, index) => sourceTickets.set(file, tickets[index]));
     const error = addSelectedFiles(e.target.files);
     e.target.value = '';
     if (error) {
@@ -1141,6 +1144,7 @@ async function init() {
     bindEvents();
     pageSize = Number(qs('pageSize').value || 25);
     await refreshCurrentView();
+    if (hasPermission('cases:write')) resumeUploads().catch(error => showToast(error.message, 'error'));
   } finally {
     setLoading(false);
   }

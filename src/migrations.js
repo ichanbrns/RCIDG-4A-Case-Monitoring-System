@@ -112,6 +112,14 @@ const migrations = [
         }
       }
     }
+  },
+  {
+    name: '004_pending_uploads',
+    up: async () => {
+      await run(`CREATE TABLE IF NOT EXISTS pending_uploads (
+        id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, offsets TEXT NOT NULL
+      )`);
+    }
   }
 ];
 

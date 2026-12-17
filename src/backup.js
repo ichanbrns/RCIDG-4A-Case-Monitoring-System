@@ -6,9 +6,9 @@ const sqlite = require('sqlite3');
 const { env } = require('./config');
 const { work, beginStage, installStage, discardStage } = require('./storage');
 
-async function withDatabase(file, action) {
+async function withDatabase(file, action, mode = sqlite.OPEN_READONLY) {
   const db = await new Promise((resolve, reject) => {
-    const connection = new sqlite.Database(file, sqlite.OPEN_READONLY, err => err ? reject(err) : resolve(connection));
+    const connection = new sqlite.Database(file, mode, err => err ? reject(err) : resolve(connection));
   });
   const query = (sql, params = []) => new Promise((resolve, reject) =>
     db.all(sql, params, (err, rows) => err ? reject(err) : resolve(rows)));
@@ -90,6 +90,12 @@ async function createBackup(destination = env.backupDir, kind = 'manual') {
   await fs.mkdir(temp);
   try {
     await withDatabase(env.dbPath, query => query('VACUUM INTO ?', [path.join(temp, 'database.db')]));
+    // Backups contain committed cases only. A restore must never replay a local queue.
+    await withDatabase(path.join(temp, 'database.db'), async query => {
+      if ((await query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pending_uploads'")).length) {
+        await query('DELETE FROM pending_uploads');
+      }
+    }, sqlite.OPEN_READWRITE);
     try { await copyUploads(env.uploadDir, path.join(temp, 'uploads')); }
     catch (err) {
       if (err.code !== 'ENOENT' || err.path !== env.uploadDir) throw err;

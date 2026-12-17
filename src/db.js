@@ -3,6 +3,7 @@ const path = require('path');
 const sqlite3 = require('sqlite3').verbose();
 const { env } = require('./config');
 
+require('./storage').acquireStorage();
 fs.mkdirSync(env.dataDir, { recursive: true });
 
 const db = new sqlite3.Database(path.resolve(env.dbPath));

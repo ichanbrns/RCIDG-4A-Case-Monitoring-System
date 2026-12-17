@@ -52,7 +52,7 @@ function setupAutoUpdater() {
 }
 
 async function createMainWindow() {
-  process.env.CMS_STORAGE_ROOT = app.getPath('userData');
+  process.env.APPDATA ||= app.getPath('appData');
   process.env.SESSION_SECRET ||= require('node:crypto').randomBytes(32).toString('hex');
   logger = require('./src/logger');
   const serverModule = require(path.join(__dirname, 'server.js'));
@@ -75,7 +75,9 @@ async function createMainWindow() {
     }
   });
 
-  await mainWindow.loadURL('http://127.0.0.1:' + server.address().port + '/login.html');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  await require('./src/desktop-backup').setupDesktopBackup(mainWindow, serverModule);
+  await mainWindow.loadURL(origin + '/login.html');
 
   if (!app.isPackaged || !require('node:fs').existsSync(path.join(process.resourcesPath, 'app-update.yml'))) return;
   setupAutoUpdater();
@@ -98,11 +100,19 @@ async function createMainWindow() {
   }
 }
 
-app.whenReady().then(createMainWindow).catch((err) => {
-  (logger || console).error('Failed to initialize Electron app', { error: String(err?.message || err) });
-  dialog.showErrorBox('Startup Error', String(err?.message || err));
+if (!app.requestSingleInstanceLock()) {
   app.quit();
-});
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow?.isMinimized()) mainWindow.restore();
+    mainWindow?.focus();
+  });
+  app.whenReady().then(createMainWindow).catch((err) => {
+    (logger || console).error('Failed to initialize Electron app', { error: String(err?.message || err) });
+    dialog.showErrorBox('Startup Error', String(err?.message || err));
+    app.quit();
+  });
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

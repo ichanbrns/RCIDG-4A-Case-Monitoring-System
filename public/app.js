@@ -819,6 +819,19 @@ async function openRecord(id, mode) {
 }
 
 function bindEvents() {
+  if (currentUser.desktopBackup && hasPermission('users:manage')) {
+    qs('backupBtn').classList.remove('hidden');
+    qs('backupBtn').addEventListener('click', async () => {
+      setLoading(true);
+      try {
+        await api('/api/desktop-backup', { method: 'POST', headers: { 'X-CMS-Desktop': '1' } });
+      } catch (error) {
+        showToast(error.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    });
+  }
   const logoutDialog = qs('logoutDialog');
   qs('logoutBtn').addEventListener('click', () => {
     logoutDialog.returnValue = 'cancel';

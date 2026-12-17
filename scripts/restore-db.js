@@ -1,21 +1,18 @@
-const fs = require('fs');
-const path = require('path');
-const { env } = require('../src/config');
+const { acquireStorage } = require('../src/storage');
+const { prepareRestore, preserveCurrent, installStage } = require('../src/backup');
 
-const inputPath = process.argv[2];
-
-if (!inputPath) {
-  console.error('Usage: npm run restore:db -- <absolute-or-relative-backup-file>');
-  process.exit(1);
+async function restore() {
+  if (!process.argv[2]) throw new Error('Usage: npm run restore:db -- <backup-folder>');
+  acquireStorage({ restoring: true });
+  const count = await prepareRestore(process.argv[2]);
+  const previous = await preserveCurrent();
+  if (previous.warning) console.warn('Keeping raw originals because verification failed: ' + previous.warning);
+  installStage(previous.rescuePath);
+  if (previous.folder) console.log('Previous data preserved: ' + previous.folder);
+  console.log('Restored database and uploads (' + count + ' cases including archived).');
 }
 
-const source = path.resolve(inputPath);
-
-if (!fs.existsSync(source)) {
-  console.error(`Backup file does not exist: ${source}`);
-  process.exit(1);
-}
-
-fs.mkdirSync(path.dirname(env.dbPath), { recursive: true });
-fs.copyFileSync(source, env.dbPath);
-console.log(`Database restored from ${source} -> ${env.dbPath}`);
+restore().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

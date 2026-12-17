@@ -273,6 +273,22 @@ const upload = multer({
 });
 
 app.disable('x-powered-by');
+let activeRequests = 0;
+let maintenance = false;
+async function withMaintenance(action) {
+  if (maintenance || activeRequests) throw new Error('Storage is busy. Please retry after the current operation finishes.');
+  maintenance = true;
+  try { return await action(); }
+  finally { maintenance = false; }
+}
+app.use(['/api', '/uploads'], (req, res, next) => {
+  if (maintenance) return apiError(res, 503, 'MAINTENANCE', 'Backup or recovery in progress. Please retry shortly.');
+  if (req.path !== '/desktop-backup') {
+    activeRequests++;
+    res.once('close', () => { activeRequests--; });
+  }
+  next();
+});
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(
@@ -283,12 +299,12 @@ app.use(
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
-      secure: env.isProduction,
+      secure: env.isProduction && !process.versions.electron,
       maxAge: 8 * 60 * 60 * 1000
     }
   })
 );
-app.use('/uploads', express.static(env.uploadDir));
+app.use('/uploads', requireAuth, requirePermissions('cases:read'), express.static(env.uploadDir));
 for (const file of ['flatpickr.min.css', 'flatpickr.min.js']) {
   const asset = require.resolve('flatpickr/dist/' + file);
   app.get('/vendor/' + file, (_, res) => res.sendFile(asset));
@@ -334,10 +350,20 @@ app.post('/api/logout', requireAuth, async (req, res, next) => {
 
 app.get('/api/me', requireAuth, (req, res) => {
   const role = req.session.user.role;
-  res.json({ ...req.session.user, permissions: ROLE_PERMISSIONS[role] || [] });
+  res.json({ ...req.session.user, permissions: ROLE_PERMISSIONS[role] || [], desktopBackup: !!app.locals.desktopBackup });
 });
 
 app.use('/api', requireAuth, apiRateLimiter);
+
+app.post('/api/desktop-backup', requirePermissions('users:manage'), async (req, res) => {
+  if (!app.locals.desktopBackup || req.get('X-CMS-Desktop') !== '1') return res.sendStatus(404);
+  try {
+    await withMaintenance(app.locals.desktopBackup);
+    res.json({ ok: true });
+  } catch (error) {
+    return apiError(res, 409, 'BACKUP_FAILED', error.message);
+  }
+});
 
 app.get('/api/statuses', (req, res) => res.json(constants.statuses));
 
@@ -747,7 +773,7 @@ app.use((err, req, res, next) => {
 
 let serverInstance;
 
-async function startServer(port = PORT, host) {
+async function startServer(port = PORT, host = '127.0.0.1') {
   if (serverInstance?.listening) return serverInstance;
   await runMigrations();
   const server = app.listen(port, host);
@@ -764,4 +790,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, startServer, hashPassword, ROLE_PERMISSIONS };
+module.exports = { app, startServer, hashPassword, ROLE_PERMISSIONS, withMaintenance };

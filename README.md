@@ -1,6 +1,6 @@
 # RCIDG 4A Case Monitoring System
 
-Production-ready desktop/web case monitoring system for RCIDG 4A Investigation Section, with RBAC, audit logging, security hardening, reporting, backup/recovery scripts, and test coverage for critical workflows.
+Single-user desktop and local web case monitoring system for RCIDG 4A Investigation Section, with RBAC, audit logging, security hardening, reporting, backup/recovery scripts, and test coverage for critical workflows.
 
 ## Project Overview
 
@@ -63,16 +63,7 @@ npm install
 
 ## 2) Configure environment
 
-Copy and edit:
-
-```bash
-copy .env.example .env
-```
-
-Set at minimum:
-- `SESSION_SECRET` (strong random string)
-- `CMS_STORAGE_ROOT`
-- `DB_FILE`
+The desktop app, batch launcher, local server, migrations and maintenance commands use the same per-Windows-user folder by default. No configuration is required. The example environment files are references only. Supply overrides through the operating system environment for **every** launch method. Use absolute paths.
 
 ## 3) Run migrations
 
@@ -191,44 +182,38 @@ Current test coverage includes:
 
 ---
 
-## Backup & Recovery
+## Storage, backup and recovery
 
-Create backup:
+The default is **%APPDATA%\Case Monitoring System**. If only the old Electron development profile has a database, every launcher uses **%APPDATA%\case-monitoting-system** in place. When both exist the first folder wins. An explicit CMS_STORAGE_ROOT overrides both. The application never merges databases. Only one process can use the storage folder at a time.
 
-```bash
+- **data** contains the SQLite database.
+- **uploads** contains the original files. Keep the flat folder structure.
+- **backups** holds complete backup folders. BACKUP_DIR redirects automatic and command-line backups. Pre-restore safety copies always stay under the active storage root.
+
+### Desktop
+
+Sign in as Admin and select **Backup & restore** in the sidebar to see the active paths. Choose **Create backup** and select a destination outside data and uploads. Each completed folder contains database.db, uploads and manifest.json with SHA-256 checksums. Copy the entire folder. Accounts, archived cases, activity logs and all uploaded files are included. Unsaved drafts and unsaved file selections are excluded.
+
+Electron creates a daily snapshot at first startup each local day and checks hourly while open. Manual backups capture later changes. No automatic deletion occurs. Monitor free space and move older copies to protected storage. Backups are unencrypted. Keep a copy on a separate secured drive in case the computer fails.
+
+To recover, choose **Restore**, select the folder containing manifest.json, check the case count and confirm **Restore and restart**. This replaces the entire database and uploads, including accounts. Log in with the credentials from the backup. Only select trusted copies. Checksums detect changes but cannot authenticate the source.
+
+Restores stage and verify the files before switching. To undo a restore, restore its CMS-before-restore folder. If the old data cannot be backed up normally, a CMS-rescue folder preserves raw originals including any SQLite sidecars. Keep these for manual recovery. An interrupted swap rolls back on the next start. Do not edit .cms-restore or .cms.lock.
+
+### Offline commands and migration
+
+Close the application and local server first. Run these commands from the project folder. Replace the example path with the complete folder printed by the backup command.
+
+~~~powershell
 npm run backup:db
-```
+npm run restore:db -- "D:\Case Backups\CMS-manual-example"
+~~~
 
-Restore backup:
+For older project-local data, run **npm run backup:db -- --legacy** to snapshot the project's data and uploads together. Review which database you want to keep before restoring. If both the desktop and project contain cases, back up both separately. A lone legacy .db file lacks attachment contents and cannot be used as a complete backup. Preserve that file and its matching uploads separately.
 
-```bash
-npm run restore:db -- <path-to-backup-file>
-```
+### Verification and packaging
 
-Example:
-
-```bash
-npm run restore:db -- backups/rfu4a_referred_cases_2026-04-07T03-24-00-000Z.db
-```
-
----
-
-## Deployment Instructions
-
-For Node/PM2 deployment:
-
-1. Configure `.env.production`
-2. Install dependencies: `npm install --omit=dev`
-3. Run migrations: `npm run migrate`
-4. Start with PM2:
-
-```bash
-pm2 start ecosystem.config.js --env production
-```
-
-For desktop distribution, continue using `electron-builder` (`npm run build`).
-
----
+Run **npm test** for automated tests. Run **node_modules\.bin\electron.cmd scripts/check-desktop-backup.js** from PowerShell with ELECTRON_RUN_AS_NODE unset for an isolated Electron smoke test with simulated dialogs. Build the Windows installer with **npm run build**.
 
 ## Logging
 

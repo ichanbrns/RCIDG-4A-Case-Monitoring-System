@@ -768,7 +768,7 @@ function renderExistingAttachments() {
           return `<div class="attachment-item"><a href="${a.path}" target="_blank" rel="noopener">${escapeHtml(a.name)}</a>${removeBtn}</div>`;
         })
         .join('')
-    : '';
+    : formReadonly ? '<span class="hint">No attachments</span>' : '';
 }
 
 async function openRecord(id, mode) {

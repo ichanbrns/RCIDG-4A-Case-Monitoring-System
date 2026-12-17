@@ -658,30 +658,30 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
   color: #1e293b;
 }
 .record-dialog #caseForm {
+  --field-gap: 16px;
+  --label-gap: 7px;
   overflow: auto;
-  padding: 18px var(--inset) 0;
+  padding: var(--field-gap) var(--inset) 0;
   overscroll-behavior: contain;
   scroll-padding-block: 16px 84px;
 }
 .record-dialog .grid-2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--field-gap);
   align-items: end;
-  border-bottom: 1px solid #e8eef7;
-  padding-bottom: 20px;
 }
 .record-dialog label {
   position: relative;
   min-width: 0;
   margin: 0;
-  gap: 7px;
+  gap: var(--label-gap);
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
   letter-spacing: .1px;
   color: #475569;
 }
-.record-dialog #caseForm > label { margin-top: 16px; }
+.record-dialog #caseForm > :is(.grid-2, label:not(:first-of-type)) { margin-top: var(--field-gap); }
 .record-dialog :is(input, select, textarea) {
   min-width: 0;
   height: 38px;
@@ -722,7 +722,7 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
   line-height: 18px;
 }
 .record-dialog .attachment-picker {
-  margin-top: 7px;
+  margin-top: var(--label-gap);
   padding: 10px;
   border-radius: 10px;
   border: 1px dashed #89b4f0;
@@ -775,6 +775,16 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
 }
 .record-dialog .attachment-item :is(span, a) { min-width: 0; margin: 0; }
 .record-dialog .attachment-item .btn { flex: none; margin: 0; }
+.record-dialog label:has(input:disabled) .clear-date-btn,
+.record-dialog #attachments:disabled,
+.record-dialog .attachment-picker:has(#attachments:disabled) + .hint {
+  display: none;
+}
+.record-dialog .attachment-picker:has(#attachments:disabled) #existingAttachments .attachment-item:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
 .record-dialog #attachments::file-selector-button {
   margin-right: 10px;
   padding: 8px 12px;
@@ -786,6 +796,8 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
   cursor: pointer;
 }
 .record-dialog .hint { font-size: 12px; line-height: 1.5; }
+.record-dialog #existingAttachments > .hint { margin-top: 0; }
+.record-dialog .hint[hidden] { display: none; }
 .record-dialog .attachment-list { overflow-wrap: anywhere; }
 .record-dialog .form-actions {
   position: sticky;

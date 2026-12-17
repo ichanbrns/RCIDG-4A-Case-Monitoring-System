@@ -16,7 +16,7 @@ body {
   color: var(--text);
 }
 
-.app-layout { display: flex; min-height: 100vh; }
+.app-layout { display: flex; height: 100vh; height: 100dvh; }
 .sidebar {
   width: 238px;
   flex-shrink: 0;
@@ -26,7 +26,7 @@ body {
   padding: 18px 14px;
   position: sticky;
   top: 0;
-  height: 100vh;
+  height: 100%;
   box-shadow: 4px 0 18px rgba(31, 59, 103, 0.06);
 }
 .brand { text-align: center; margin-bottom: 20px; }
@@ -75,7 +75,14 @@ body {
 .menu-item.danger { margin-top: 16px; }
 .menu-item:focus-visible { outline: 2px solid white; }
 
-.main-content { flex: 1; min-width: 0; padding: 20px; overflow: auto; }
+.main-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 20px;
+}
 .top-title > div { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; margin-bottom: 16px; }
 .top-title h1 { margin: 0 auto 0 0; font-size: 26px; letter-spacing: -.5px; }
 .top-title p { margin: 0; font-size: 14px; color: var(--muted); }
@@ -124,15 +131,18 @@ body {
   box-shadow: 0 10px 22px rgba(19, 41, 76, 0.08);
 }
 .view { display: none; }
-.view.active { display: block; }
+.view.active {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
 
 #caseMonitoring.view.active {
   container-type: inline-size;
-  display: flex;
-  flex-direction: column;
   padding: 16px;
-  min-height: calc(100vh - 220px);
 }
+.case-controls { overflow: auto; }
 #caseMonitoring .btn:not(.clear-date-btn) { border-radius: 8px; font-family: inherit; margin: 0; }
 #caseMonitoring .btn.primary { background: #205db6; border-color: #205db6; }
 #caseMonitoring .btn:enabled:hover { border-color: #7097cf; }
@@ -268,8 +278,8 @@ textarea { min-height: 74px; resize: vertical; }
   border-radius: 12px;
   overflow: auto;
   flex: 1;
-  min-height: 360px;
-  max-height: 54vh;
+  min-height: 0;
+  overscroll-behavior: contain;
   background: #fff;
 }
 table {
@@ -304,7 +314,7 @@ tbody tr:hover { background: #f3f8ff; }
 
 /* Dashboard records */
 #caseMonitoring .table-wrap {
-  min-height: 240px;
+  min-height: min(160px, 55%);
   border-color: #e8eef7;
   box-shadow: inset 0 1px 3px rgb(0 0 0 / 4%);
   scrollbar-color: #94a8c4 #f1f5f9;
@@ -398,8 +408,7 @@ tbody tr:hover { background: #f3f8ff; }
   background: #2465c6;
 }
 :is(#activityLog, #userManagement) .table-wrap {
-  min-height: 0;
-  max-height: max(280px, 54vh);
+  min-height: min(160px, 55%);
   border-radius: 10px;
 }
 :is(#activityLog, #userManagement) .table-wrap:focus-visible {
@@ -442,6 +451,7 @@ tbody tr:hover { background: #f3f8ff; }
 }
 
 #newUserForm {
+  overflow: auto;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(115px, .7fr) auto;
   gap: 14px;
@@ -971,7 +981,22 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
 
 @media (max-width: 1050px) {
   .sidebar { width: 220px; }
-  .summary-grid { grid-template-columns: repeat(2, minmax(150px, 1fr)); }
+  .summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .summary-card { grid-template-columns: 1fr; }
+  .summary-card svg { display: none; }
+}
+
+@media (max-height: 800px), (max-width: 1050px) {
+  .main-content, #caseMonitoring.view.active { padding: 10px; }
+  .top-title > div, .summary-grid { margin-bottom: 8px; }
+  .summary-card { padding: 6px 10px; }
+  .summary-card p { font-size: 20px; }
+  .filter-bar { gap: 6px 10px; padding-bottom: 8px; }
+  .filter-field :is(input, select) { height: 32px; }
+  .toolbar { gap: 6px; margin-top: 6px; }
+  #caseMonitoring .toolbar .btn { padding: 7px 9px; }
+  #navigationHint { display: none; }
+  .pagination-meta { margin: 6px 0; }
 }
 
 @media (max-width: 760px) {
@@ -979,15 +1004,16 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
   .sidebar {
     width: 100%;
     height: auto;
+    max-height: 20dvh;
     position: static;
     border-right: 0;
     border-bottom: 1px solid #d5e0f0;
   }
+  .brand { display: none; }
   .menu { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
   .main-content { padding: 10px; }
   .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .summary-card { padding: 10px; column-gap: 6px; }
-  .summary-card svg { width: 30px; height: 30px; padding: 6px; }
+  .summary-card { grid-template-columns: 1fr auto; column-gap: 6px; }
   .toolbar { flex-direction: column; align-items: stretch; }
   .toolbar > div { display: flex; flex-wrap: wrap; gap: 8px; }
   .btn { margin-right: 0; }

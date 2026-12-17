@@ -144,6 +144,34 @@ async function checkJournalDraft() {
   if (!$('#addJournalEntry').hidden || $('#journalRows button') || $('#journalRows').rows.length !== 2) throw Error('Read-only journal failed');
 }
 
+function checkTableScroll() {
+  const table = document.querySelector('.dashboard-table');
+  const wrap = table.parentElement;
+  const controls = document.querySelector('.case-controls');
+  const row = table.tBodies[0].rows[0];
+  const top = table.querySelector('th').getBoundingClientRect().top;
+  for (let i = 0; i < 30; i++) row.parentElement.append(row.cloneNode(true));
+  wrap.scrollTop = wrap.scrollHeight;
+  const sizes = [innerWidth, innerHeight, wrap.clientHeight, controls.scrollHeight - controls.clientHeight];
+  if (document.scrollingElement.scrollHeight > innerHeight || wrap.getBoundingClientRect().bottom > innerHeight ||
+      (innerWidth >= 1024 && controls.scrollHeight > controls.clientHeight) ||
+      wrap.scrollTop === 0 || Math.abs(table.querySelector('th').getBoundingClientRect().top - top) > 1 ||
+      table.tBodies[0].lastElementChild.getBoundingClientRect().bottom > innerHeight) {
+    throw Error('Table scroll failed at ' + sizes);
+  }
+  wrap.scrollTop = 0;
+  row.parentElement.replaceChildren(row);
+  document.querySelector('#clearViewBtn').click();
+  const expanded = document.querySelector('.clear-view-table-wrap');
+  const first = expanded.querySelector('tbody tr');
+  for (let i = 0; i < 30; i++) first.parentElement.append(first.cloneNode(true));
+  expanded.scrollTop = expanded.scrollHeight;
+  if (!expanded.scrollTop || expanded.getBoundingClientRect().bottom > innerHeight) throw Error('Expanded table scroll failed');
+  first.parentElement.replaceChildren(first);
+  document.querySelector('#closeClearViewBtn').click();
+  return sizes;
+}
+
 app.whenReady().then(async () => {
   const server = await require('../src/server').startServer(0);
   const win = new BrowserWindow({ width: 1280, height: 900, show: false, webPreferences: { backgroundThrottling: false, offscreen: true } });
@@ -170,6 +198,12 @@ app.whenReady().then(async () => {
     `);
   }
   await win.webContents.executeJavaScript('(' + checkJournalDraft.toString() + ')()');
+  await win.webContents.executeJavaScript("document.querySelector('#closeJournal').click(); closeCasePanel()");
+  for (const [width, height] of [[1280, 900], [1366, 768], [1024, 700], [1920, 1080], [390, 844]]) {
+    win.setSize(width, height);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    console.log('Table scroll', await win.webContents.executeJavaScript('(' + checkTableScroll.toString() + ')()'));
+  }
   console.log('Journal preview, add, cancel, edit, reopen, draft recovery and read-only view passed.');
   console.log('All 37 fields, multi-file add, search, attachment controls, edit and reopen passed.');
   app.exit(0);

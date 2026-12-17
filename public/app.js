@@ -437,6 +437,26 @@ function renderCompactText(text) {
   return `<span class="cell-ellipsis" title="${safe}">${safe}</span>`;
 }
 
+function renderJournalCell(record) {
+  const entries = journalData.newest(journalData.entries(record));
+  if (!entries.length) return '—';
+  return entries.map(entry => {
+    const date = entry.dateTime ? entry.dateTime.replace('T', ' ') : 'Undated';
+    const details = [
+      ['Action taken', entry.action],
+      ['Action officer', entry.officer],
+      ['Noted by', entry.notedBy]
+    ].filter(([, value]) => value).map(([label, value]) =>
+      `<div><strong>${label}:</strong> ${escapeHtml(value)}</div>`
+    ).join('');
+    return `<div class="table-journal-entry">
+      <strong class="table-journal-date">${escapeHtml(date)}</strong>
+      <div>${escapeHtml(entry.incident)}</div>
+      ${details}
+    </div>`;
+  }).join('');
+}
+
 function renderCasesTable(records = []) {
   const body = qs('casesBody');
   body.innerHTML = records
@@ -459,7 +479,7 @@ function renderCasesTable(records = []) {
         <td>${escapeHtml(r.dtpo || '')}</td>
         <td>${escapeHtml(r.victim || '')}</td>
         <td>${escapeHtml(r.suspect || '')}</td>
-        <td>${renderCompactText(r.synopsis)}</td>
+        <td>${renderJournalCell(r)}</td>
         <td>${escapeHtml(r.investigator_in_charge || '')}</td>
       </tr>`;
     })
@@ -488,7 +508,7 @@ function renderClearViewTable(records = []) {
       <td>${escapeHtml(r.dtpo || '')}</td>
       <td>${escapeHtml(r.victim || '')}</td>
       <td>${escapeHtml(r.suspect || '')}</td>
-      <td>${escapeHtml(r.synopsis || '')}</td>
+      <td>${renderJournalCell(r)}</td>
       <td>${escapeHtml(r.investigator_in_charge || '')}</td>
     </tr>`
     )

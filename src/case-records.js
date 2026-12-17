@@ -118,12 +118,20 @@ async function saveCase({ action, id, payload, journal, keep, files, username, a
       const removed = await tx.run('DELETE FROM pending_uploads WHERE id=?', [pendingId]);
       if (!removed.changes) rejectCase(409, 'UPLOAD_CLOSED', 'This upload has already finished or been canceled.');
     }
+    // A pending edit started before the upgrade may still carry the old number.
+    let requested = payload.control_no;
+    if (pendingId && current && requested && requested !== current.control_no) {
+      const migration = await tx.get(
+        "SELECT changes_json FROM case_history WHERE case_id=? AND action='CONTROL_MIGRATION'", [id]);
+      const change = migration && JSON.parse(migration.changes_json).control_no;
+      if (change?.from === requested && change.to === current.control_no) requested = current.control_no;
+    }
     const savedAt = new Date(Date.now());
     const changes = {
       ...payload,
       ...journalFields(current, journal),
       attachments_json: attachments(current, keep, files),
-      control_no: await availableNumber(tx, payload.control_no, current, savedAt)
+      control_no: await availableNumber(tx, requested, current, savedAt)
     };
     const timestamp = savedAt.toISOString();
     if (current && (!changes.journal_json || changes.journal_json === current.journal_json) &&

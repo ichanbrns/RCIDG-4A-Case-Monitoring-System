@@ -1,4 +1,4 @@
-const { run, get, db } = require('./db');
+const { run, get, db, transaction } = require('./db');
 const logger = require('./logger');
 
 const now = () => new Date().toISOString();
@@ -130,6 +130,11 @@ const migrations = [
     up: () => run(`CREATE TABLE IF NOT EXISTS control_sequences (
       year INTEGER PRIMARY KEY, last_number INTEGER NOT NULL
     )`)
+  },
+  {
+    name: '007_migrate_legacy_control_numbers',
+    atomic: true,
+    up: require('./migrate-control-numbers')
   }
 ];
 
@@ -144,8 +149,12 @@ async function runMigrations() {
     const existing = await get(`SELECT id FROM schema_migrations WHERE name=?`, [migration.name]);
     if (existing) continue;
     logger.info(`Running migration: ${migration.name}`);
-    await migration.up();
-    await run(`INSERT INTO schema_migrations (name, executed_at) VALUES (?, ?)`, [migration.name, now()]);
+    const apply = async tx => {
+      await migration.up(tx);
+      await tx.run('INSERT INTO schema_migrations (name, executed_at) VALUES (?, ?)', [migration.name, now()]);
+    };
+    if (migration.atomic) await transaction(apply);
+    else await apply({ run });
   }
 }
 

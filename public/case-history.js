@@ -32,7 +32,8 @@ async function showCaseHistory() {
   const id = qs('caseId').value;
   const entries = await api('/api/cases/' + id + '/history');
   if (qs('caseId').value !== id) return;
-  const labels = { CREATE: 'Created', UPDATE: 'Updated', ARCHIVE: 'Archived', RESTORE: 'Restored' };
+  const labels = { CREATE: 'Created', UPDATE: 'Updated', ARCHIVE: 'Archived', RESTORE: 'Restored',
+    CONTROL_MIGRATION: 'Control number migration' };
   qs('historyTitle').textContent = 'Case history · ' + (qs('historyBtn').dataset.number || 'Record #' + id);
   qs('historyEntries').innerHTML = entries.map(entry => {
     const rows = Object.entries(entry.changes).map(([key, change]) =>

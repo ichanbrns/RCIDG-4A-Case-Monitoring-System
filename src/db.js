@@ -21,9 +21,9 @@ const get = (sql, params = [], connection = db) =>
     connection.get(sql, params, (err, row) => (err ? reject(err) : resolve(row)));
   });
 
-const all = (sql, params = []) =>
+const all = (sql, params = [], connection = db) =>
   new Promise((resolve, reject) => {
-    db.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows)));
+    connection.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows)));
   });
 
 // A separate connection keeps unrelated requests out of the pending transaction.
@@ -33,6 +33,7 @@ async function transaction(action) {
   });
   connection.configure('busyTimeout', 5000);
   const tx = {
+    all: (sql, params) => all(sql, params, connection),
     run: (sql, params) => run(sql, params, connection),
     get: (sql, params) => get(sql, params, connection)
   };

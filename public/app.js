@@ -438,23 +438,21 @@ function renderCompactText(text) {
 }
 
 function renderJournalCell(record) {
-  const entries = journalData.newest(journalData.entries(record));
-  if (!entries.length) return '—';
-  return entries.map(entry => {
-    const date = entry.dateTime ? entry.dateTime.replace('T', ' ') : 'Undated';
-    const details = [
-      ['Action taken', entry.action],
-      ['Action officer', entry.officer],
-      ['Noted by', entry.notedBy]
-    ].filter(([, value]) => value).map(([label, value]) =>
-      `<div><strong>${label}:</strong> ${escapeHtml(value)}</div>`
-    ).join('');
-    return `<div class="table-journal-entry">
-      <strong class="table-journal-date">${escapeHtml(date)}</strong>
-      <div>${escapeHtml(entry.incident)}</div>
-      ${details}
-    </div>`;
-  }).join('');
+  const [entry] = journalData.newest(journalData.entries(record));
+  if (!entry) return '—';
+  const date = entry.dateTime ? entry.dateTime.replace('T', ' ') : 'Undated';
+  const details = [
+    ['Action taken', entry.action],
+    ['Action officer', entry.officer],
+    ['Noted by', entry.notedBy]
+  ].filter(([, value]) => value).map(([label, value]) =>
+    `<div><strong>${label}:</strong> ${escapeHtml(value)}</div>`
+  ).join('');
+  return `<div class="table-journal-entry">
+    <strong class="table-journal-date">${escapeHtml(date)}</strong>
+    <div>${escapeHtml(entry.incident)}</div>
+    ${details}
+  </div>`;
 }
 
 function renderCasesTable(records = []) {

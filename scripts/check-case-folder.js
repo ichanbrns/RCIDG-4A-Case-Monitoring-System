@@ -80,8 +80,8 @@ async function checkFolder() {
     const headers = table.tHead.rows[0].cells;
     const cells = $(selector).rows[0].cells;
     const entries = $(selector).querySelectorAll('.table-journal-entry');
-    if (entries.length !== 2 || entries[0].querySelector('.table-journal-date').textContent !== '2026-01-02 09:30' ||
-        entries[0].querySelectorAll('div').length !== 4 || !entries[1].textContent.includes('Logged referral') ||
+    if (entries.length !== 1 || entries[0].querySelector('.table-journal-date').textContent !== '2026-01-02 09:30' ||
+        entries[0].querySelectorAll('div').length !== 4 || table.textContent.includes('Logged referral') ||
         getComputedStyle(entries[0].querySelector('div')).whiteSpace !== 'pre-wrap') throw Error('Journal layout in ' + selector);
     if (headers.length !== cells.length || headers[headers.length - 1].textContent !== 'Investigator on Case / In-Charge' ||
         /Uploading of Files|spot\.pdf|photo\.jpg/.test(table.textContent)) throw Error('Unexpected attachment column in ' + selector);

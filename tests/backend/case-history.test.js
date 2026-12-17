@@ -50,8 +50,12 @@ test('edits preserve attachments and history while archive routes are unavailabl
 test('spreadsheet exports omit attachments and keep readable multiline narratives', async () => {
   const ExcelJS = require('exceljs');
   const create = staff.post('/api/cases');
-  const synopsis = 'Reviewed "initial", signed copy.\nFollow-up for Peña.';
-  for (const [key, value] of Object.entries({ ...data, control_no: 'Export-1', synopsis })) create.field(key, value);
+  const journal = [
+    { dateTime: '2026-12-03T09:30', incident: 'Follow-up for Peña.' },
+    { dateTime: '2026-12-01T14:00', incident: 'Reviewed "initial", signed copy.', action: 'Filed copy.' }
+  ];
+  const synopsis = '2026-12-03 09:30 · Follow-up for Peña.\n\n2026-12-01 14:00 · Reviewed "initial", signed copy.\nAction taken: Filed copy.';
+  for (const [key, value] of Object.entries({ ...data, control_no: 'Export-1', journal_json: JSON.stringify(journal) })) create.field(key, value);
   await create.attach('attachments', Buffer.from('sample'), 'private-file.pdf').expect(201);
   const csv = (await staff.get('/api/reports/cases.csv').expect(200)).text;
   expect(csv).not.toMatch(/Uploading of Files|private-file\.pdf/);

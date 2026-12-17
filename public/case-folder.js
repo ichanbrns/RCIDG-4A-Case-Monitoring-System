@@ -30,6 +30,20 @@ function initCaseFolder() {
   list.addEventListener('change', event => {
     if (formReadonly) return;
     const control = event.target;
+    if (control.matches('.folder-move')) {
+      const file = existingAttachments[control.dataset.index];
+      const section = control.value;
+      if (!file || folderContents.sections.has(file.section) || !folderContents.sections.has(section)) return;
+      file.section = section;
+      folderSearch().value = '';
+      renderCaseFolder();
+      const row = list.querySelector('[data-section="' + section + '"]');
+      row.closest('details').open = true;
+      const link = Array.from(row.querySelectorAll('a')).find(a => a.getAttribute('href') === file.path);
+      link?.focus();
+      showToast('Moved to ' + section + '. Update the record to save.');
+      return;
+    }
     if (!control.files?.length) return;
     const code = control.closest('.folder-row').dataset.section;
     const files = Array.from(control.files);
@@ -131,6 +145,18 @@ function renderCaseFolder() {
     }
     item.append(name);
     if (!formReadonly) {
+      if (saved && !folderContents.sections.has(section)) {
+        const move = document.createElement('select');
+        move.className = 'folder-move';
+        move.dataset.index = index;
+        move.setAttribute('aria-label', 'Move ' + file.name + ' to a case folder entry');
+        move.add(new Option('Move to…', ''));
+        move.options[0].disabled = true;
+        for (const [code, label] of folderContents.sections) {
+          move.add(new Option(code + ' · ' + label, code));
+        }
+        item.append(move);
+      }
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'btn';

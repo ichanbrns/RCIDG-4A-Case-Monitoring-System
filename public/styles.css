@@ -783,6 +783,7 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
 .folder-add { flex: none; margin-left: auto; }
 #caseFolder .attachment-item { flex-wrap: wrap; padding: 6px 0; border: none; }
 #caseFolder .folder-name { flex: 1; min-width: 120px; }
+#caseFolder .folder-move { width: 115px; height: 32px; padding: 0 8px; }
 #caseFolder .attachment-item button { color: #9d3030; }
 #uploadSummary { margin-top: 10px; font-size: 12px; line-height: 1.6; color: #475569; }
 #uploadUsage { color: #184e91; font-weight: 600; }

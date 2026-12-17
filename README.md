@@ -198,7 +198,7 @@ Current test coverage includes:
 
 In Add Record and Edit Record, open **Case folder** and choose **Add files** alongside the relevant entry. The 37 entries follow page 1 of the CIDG table of contents. Search by code (for example, F4c), document type or filename. **With files** shows only populated entries. Older files without a section appear in **Unfiled**. Save or update the record to keep the changes.
 
-The 3 GB allowance is shared by all new files across the entire form. Saved attachments and changes to their categories do not consume it.
+In Edit Record, expand **Unfiled** and select **Move to…** beside a file to choose its folder entry. Select **Update** to save. Filed attachments have no move control. Filing a saved attachment does not upload it again or count toward the shared 3 GB allowance.
 
 Select up to 3 GB (3,072 MB or 3,221,225,472 bytes) of new files per save. The limit includes the exact boundary for one file or multiple files combined. Existing attachments do not count. The old 15 MB per-file and 20-file limits have been removed. The server still limits the JSON selection metadata to 2 MB.
 

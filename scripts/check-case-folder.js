@@ -121,6 +121,31 @@ async function checkFolder() {
   await new Promise(resolve => setTimeout(resolve, 400));
 }
 
+async function checkUnfiled() {
+  const $ = selector => document.querySelector(selector);
+  const data = new FormData();
+  const fields = { control_no: 'RFU4A-1700000000000', datetime_received: '2026-01-01T10:00', sender: 'Demo',
+    subject: 'Legacy', nature_of_complaint: 'Sample', priority_level: 'REFERRED',
+    status: 'On Going Investigation', investigator_in_charge: 'Demo' };
+  for (const [key, value] of Object.entries(fields)) data.append(key, value);
+  data.append('attachments', new File(['legacy'], 'legacy.pdf'));
+  const record = await api('/api/cases', { method: 'POST', body: data });
+  await openRecord(record.id, 'view');
+  if ($('#caseFolder select')) throw Error('Read-only move control');
+  await openRecord(record.id, 'edit');
+  const move = $('[data-section=""] .folder-move');
+  if (!move || move.options.length !== 38) throw Error('Missing unfiled destinations');
+  move.value = 'F4c';
+  move.dispatchEvent(new Event('change', { bubbles: true }));
+  if ($('#caseFolder select') || !$('[data-section="F4c"] a').getClientRects().length) throw Error('Move failed');
+  $('#updateCaseBtn').click();
+  $('#confirmRecordBtn').click();
+  for (let i = 0; i < 100 && $('#casePanelOverlay.open'); i++) await new Promise(resolve => setTimeout(resolve, 60));
+  await openRecord(record.id, 'edit');
+  if ($('#caseFolder select') || $('[data-section="F4c"] a')?.getAttribute('href') !== record.attachments[0].path ||
+      $('#control_no').value !== fields.control_no) throw Error('Filing changed attachment path or legacy number');
+}
+
 async function checkJournalDraft() {
   const $ = s => document.querySelector(s);
   const id = $('#caseId').value;
@@ -219,6 +244,8 @@ app.whenReady().then(async () => {
       fs.writeFileSync('dist/dashboard-preview.png', (await win.webContents.capturePage()).toPNG());
     }
   }
+  await win.webContents.executeJavaScript('(' + checkUnfiled.toString() + ')()');
+  console.log('Unfiled assignment, unchanged attachment path and legacy control number passed.');
   console.log('Journal preview, add, cancel, edit, reopen, draft recovery and read-only view passed.');
   console.log('All 37 fields, multi-file add, search, attachment controls, edit and reopen passed.');
   app.exit(0);

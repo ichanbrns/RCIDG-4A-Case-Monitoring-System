@@ -258,7 +258,13 @@
           </div>
 
           <label>Action Taken<textarea id="action_taken"></textarea></label>
-          <label>Synopsis / Updates / Narrative<textarea id="synopsis"></textarea></label>
+          <div class="journal-heading">
+            <label for="synopsis">Synopsis / Updates / Narrative</label>
+            <button type="button" class="btn" id="viewJournal">View Journal</button>
+          </div>
+          <input type="hidden" id="journal_json" />
+          <textarea id="synopsis" readonly aria-describedby="journalPreviewNote" placeholder="Open View Journal to add the first entry."></textarea>
+          <small class="hint" id="journalPreviewNote"></small>
           <label>Remarks (Required when status is Solved/Cleared)<textarea id="remarks"></textarea></label>
 
           <section id="caseFolder" aria-labelledby="folderTitle">
@@ -376,6 +382,44 @@
       </div>
     </div>
 
+    <dialog class="case-confirm" id="journalDialog" aria-labelledby="journalTitle">
+      <header class="journal-heading">
+        <div><h3 id="journalTitle">Investigation Journal</h3><small id="journalCase"></small></div>
+        <button type="button" class="btn primary" id="addJournalEntry">+ Add Entry</button>
+      </header>
+      <div class="journal-scroll" tabindex="0">
+        <table aria-label="Investigation journal entries">
+          <thead><tr>
+            <th>Date/Time of Entry</th><th>Incident/Instruction/Message etc.</th>
+            <th>Action Taken</th><th>Name of Action Officer</th><th>Noted By</th>
+          </tr></thead>
+          <tbody id="journalRows"></tbody>
+        </table>
+      </div>
+      <footer class="journal-heading">
+        <small id="journalNote"></small>
+        <form method="dialog"><button class="btn" id="closeJournal">Done</button></form>
+      </footer>
+    </dialog>
+
+    <dialog class="case-confirm" id="journalEditor" aria-labelledby="journalEditorTitle">
+      <form id="journalEntryForm">
+        <h3 id="journalEditorTitle">Add Entry</h3>
+        <label>Date/Time of Entry<input type="datetime-local" name="dateTime" required /></label>
+        <label>Incident/Instruction/Message etc.<textarea name="incident" required maxlength="16000" rows="4"></textarea></label>
+        <label>Action Taken<textarea name="action" maxlength="16000" rows="3"></textarea></label>
+        <div class="grid-2">
+          <label>Name of Action Officer<input name="officer" maxlength="250" /></label>
+          <label>Noted By<input name="notedBy" maxlength="250" /></label>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn" id="cancelJournalEntry">Cancel</button>
+          <button class="btn primary" id="applyJournalEntry">Add Entry</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="/journal-data.js"></script>
+    <script src="/journal.js?v=20261217h"></script>
     <script src="/folder-contents.js"></script>
     <script src="/case-folder.js?v=20261217h"></script>
     <script src="/case-history.js?v=20261217f"></script>

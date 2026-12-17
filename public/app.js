@@ -185,7 +185,7 @@ let recoveringDraft = false;
 let filesToReselect = 0;
 
 function draftFields() {
-  return Array.from(qs('caseForm').querySelectorAll('input[id]:not([type="file"]):not([type="hidden"]), select[id], textarea[id]'));
+  return Array.from(qs('caseForm').querySelectorAll('input[id]:not([type="file"]):not([type="hidden"]), #journal_json, select[id], textarea[id]'));
 }
 
 function clearDraft() {
@@ -270,6 +270,8 @@ async function recoverDraft() {
       if (dateInstances[field.id]) dateInstances[field.id].setDate(value, false);
       field.value = value;
     }
+    if (draft.changes.synopsis && !draft.changes.journal_json) setJournal({ synopsis: draft.changes.synopsis });
+    else refreshJournalPreview();
     existingAttachments = existingAttachments.filter(file => !draft.removed.includes(file.path));
     const moved = new Map(draft.moved || []);
     for (const file of existingAttachments) {
@@ -297,19 +299,17 @@ function caseFormState() {
 }
 
 function confirmRecordChange(action) {
+  if (action === 'clear') return confirmChange('Clear form?', 'Your entries and selected attachments will be removed.', 'Clear form');
+  if (action === 'update') return confirmChange('Update record?', 'Are you sure you want to apply these changes to the record?', 'Confirm update');
+  return confirmChange('Save record?', 'Are you sure you want to save this new record?', 'Confirm save');
+}
+
+function confirmChange(title, message, buttonLabel) {
   const dialog = qs('confirmRecord');
   if (dialog.open) return false;
-  const updating = action === 'update';
-  qs('confirmRecordTitle').textContent = updating ? 'Update record?' : 'Save record?';
-  qs('confirmRecordMessage').textContent = updating
-    ? 'Are you sure you want to apply these changes to the record?'
-    : 'Are you sure you want to save this new record?';
-  qs('confirmRecordBtn').textContent = updating ? 'Confirm update' : 'Confirm save';
-  if (action === 'clear') {
-    qs('confirmRecordTitle').textContent = 'Clear form?';
-    qs('confirmRecordMessage').textContent = 'Your entries and selected attachments will be removed.';
-    qs('confirmRecordBtn').textContent = 'Clear form';
-  }
+  qs('confirmRecordTitle').textContent = title;
+  qs('confirmRecordMessage').textContent = message;
+  qs('confirmRecordBtn').textContent = buttonLabel;
   // Escape closes a dialog without changing its previous return value.
   dialog.returnValue = 'cancel';
   dialog.showModal();
@@ -634,6 +634,7 @@ function resetForm() {
   qs('draftFileNotice').hidden = true;
   clearCaseFieldError();
   qs('caseForm').reset();
+  setJournal({});
   resetFolderFilter();
   for (const id of ['datetime_received', 'target_date_sender', 'target_date', 'date_referred']) {
     dateInstances[id]?.clear(false);
@@ -706,7 +707,7 @@ function collectFormData() {
   [
     'datetime_received', 'sender', 'subject', 'nature_of_complaint', 'priority_level', 'target_date_sender',
     'referred_to', 'target_date', 'date_referred', 'action_taken', 'status', 'remarks', 'dtpo', 'victim',
-    'suspect', 'synopsis', 'investigator_in_charge'
+    'suspect', 'journal_json', 'investigator_in_charge'
   ].forEach((id) => fd.append(id, qs(id).value));
 
   fd.append('keep_attachments', JSON.stringify(existingAttachments));
@@ -755,7 +756,7 @@ async function openRecord(id, mode) {
   [
     'datetime_received', 'sender', 'subject', 'nature_of_complaint', 'priority_level', 'target_date_sender',
     'referred_to', 'target_date', 'date_referred', 'action_taken', 'status', 'remarks', 'dtpo', 'victim',
-    'suspect', 'synopsis', 'investigator_in_charge'
+    'suspect', 'investigator_in_charge'
   ].forEach((k) => {
     let value = r[k] || '';
     if (k === 'datetime_received') value = String(value).replace(' ', 'T').slice(0, 16);
@@ -764,6 +765,7 @@ async function openRecord(id, mode) {
     else qs(k).value = value;
   });
 
+  setJournal(r);
   existingAttachments = r.attachments || [];
   pendingAttachments = [];
   qs('attachments').value = '';
@@ -788,6 +790,7 @@ async function openRecord(id, mode) {
 }
 
 function bindEvents() {
+  initJournal();
   bindCaseHistory();
   initCaseFolder();
   initUploadControls();

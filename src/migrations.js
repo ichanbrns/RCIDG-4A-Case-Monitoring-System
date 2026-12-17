@@ -120,6 +120,10 @@ const migrations = [
         id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, offsets TEXT NOT NULL
       )`);
     }
+  },
+  {
+    name: '005_investigation_journal',
+    up: () => ensureColumn('referred_cases', 'journal_json', 'journal_json TEXT')
   }
 ];
 

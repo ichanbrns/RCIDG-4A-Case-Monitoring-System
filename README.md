@@ -257,3 +257,7 @@ Logging uses `winston` (`src/logger.js`) with timestamped levels:
 - `debug`
 
 Set verbosity with `LOG_LEVEL`.
+
+## Investigation journal
+
+In Add Record or Edit Record, select **View Journal** beside **Synopsis / Updates / Narrative**. Use **Add Entry** or **Edit** to record the five fields on page 2 of the CIDG form. Confirm each entry, select **Done**, then save or update the case. The preview shows the latest three entries. Earlier narratives appear as undated entries until you supply a date.

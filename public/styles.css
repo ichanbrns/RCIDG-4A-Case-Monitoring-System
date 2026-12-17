@@ -601,6 +601,25 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
 .case-confirm p { color: var(--muted); line-height: 1.5; margin: 10px 0 22px; }
 .case-confirm .form-actions { flex-wrap: wrap; }
 .case-confirm .btn { margin: 0; }
+.journal-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+#caseForm .journal-heading { margin: 16px 0 7px; }
+#synopsis { min-height: 106px; background: #f8faff; }
+#journalDialog { width: min(1080px, 96vw); }
+#journalDialog small, #journalPreviewNote { color: var(--muted); }
+#journalDialog [hidden] { display: none; }
+.journal-scroll { max-height: 58vh; overflow: auto; margin: 18px 0; border: 1px solid var(--line); border-radius: 10px; }
+.journal-scroll table { width: 100%; min-width: 760px; table-layout: fixed; }
+.journal-scroll th { white-space: normal; vertical-align: middle; }
+.journal-scroll th:first-child { width: 15%; }
+.journal-scroll th:nth-child(2) { width: 30%; }
+.journal-scroll th:nth-child(3) { width: 23%; }
+.journal-scroll td { white-space: pre-wrap; line-height: 1.55; }
+.journal-scroll td[colspan] { padding: 40px; text-align: center; color: var(--muted); }
+#journalRows .btn { display: block; margin-top: 8px; padding: 4px 12px; font-size: 13px; }
+#journalEditor { width: min(620px, 94vw); max-height: 92vh; }
+#journalEntryForm { display: grid; gap: 14px; }
+#journalEntryForm label { display: grid; gap: 6px; margin: 0; }
+#journalEntryForm textarea { font-family: inherit; line-height: 1.5; }
 .case-number { display: block; color: #204a80; margin-bottom: 4px; }
 #historyTitle { overflow-wrap: anywhere; }
 #historyDialog { width: min(840px, 92vw); max-height: 85vh; padding-top: 0; }

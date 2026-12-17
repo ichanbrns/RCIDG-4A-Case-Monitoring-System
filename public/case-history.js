@@ -21,6 +21,7 @@ function historyValue(key, value) {
 
 function historyField(key) {
   const labels = {
+    synopsis: 'Investigation journal',
     control_no: 'Control No.', priority_level: 'Case type', dtpo: 'DTPO', archived: 'Record state',
     target_date_sender: 'Target date of sender', investigator_in_charge: 'Investigator'
   };

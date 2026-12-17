@@ -473,6 +473,7 @@ function caseAction(action) {
       }
       const row = await saveCase({
         action, id: req.params.id, payload, files, username: req.session.user.username,
+        journal: body.journal_json,
         pendingId: batch?.job && batch.id, expectedVersion: batch?.job?.version,
         keep: body.keep_attachments === undefined ? undefined : parseJsonArray(body.keep_attachments, null),
         audit: (write, record) => logAudit(req, {

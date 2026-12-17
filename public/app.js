@@ -77,7 +77,7 @@ async function api(url, options = {}) {
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.message || 'Request failed');
+    throw Object.assign(new Error(data.message || 'Request failed'), { code: data.error?.code });
   }
   const ct = res.headers.get('content-type') || '';
   return ct.includes('application/json') ? res.json() : res;
@@ -144,6 +144,7 @@ function showFormMessage(message) {
   if (!box) return;
   box.textContent = message;
   box.classList.add('show');
+  box.scrollIntoView({ block: 'center' });
 }
 
 function hideFormMessage() {
@@ -297,6 +298,11 @@ function confirmRecordChange(action) {
     ? 'Are you sure you want to apply these changes to the record?'
     : 'Are you sure you want to save this new record?';
   qs('confirmRecordBtn').textContent = updating ? 'Confirm update' : 'Confirm save';
+  if (action === 'archive') {
+    qs('confirmRecordTitle').textContent = 'Archive this case?';
+    qs('confirmRecordMessage').textContent = 'The saved record and attachments will move to Archived Cases. Unsaved edits will be discarded.';
+    qs('confirmRecordBtn').textContent = 'Archive case';
+  }
   if (action === 'clear') {
     qs('confirmRecordTitle').textContent = 'Clear form?';
     qs('confirmRecordMessage').textContent = 'Your entries and selected attachments will be removed.';
@@ -443,7 +449,7 @@ function renderCasesTable(records = []) {
       const overdueClass = isOverdue(r) ? 'overdue-row' : '';
       return `
       <tr class="record-row ${overdueClass}" data-id="${r.id}">
-        <td>${escapeHtml(r.datetime_received || 'N/A')}</td>
+        <td><strong class="case-number">${escapeHtml(r.control_no)}</strong>${escapeHtml(r.datetime_received || 'N/A')}</td>
         <td>${escapeHtml(r.sender || '')}</td>
         <td>${renderCompactText(r.subject)}</td>
         <td>${renderCompactText(r.nature_of_complaint)}</td>
@@ -473,7 +479,7 @@ function renderClearViewTable(records = []) {
     .map(
       (r) => `
     <tr class="${isOverdue(r) ? 'overdue-row' : ''}">
-      <td>${escapeHtml(r.datetime_received || 'N/A')}</td>
+      <td><strong class="case-number">${escapeHtml(r.control_no)}</strong>${escapeHtml(r.datetime_received || 'N/A')}</td>
       <td>${escapeHtml(r.sender || '')}</td>
       <td>${escapeHtml(r.subject || '')}</td>
       <td>${escapeHtml(r.nature_of_complaint || '')}</td>
@@ -628,6 +634,8 @@ function resetForm() {
     dateInstances[id]?.clear(false);
   }
   qs('caseId').value = '';
+  qs('historyBtn').classList.add('hidden');
+  qs('restoreBtn').classList.add('hidden');
   qs('caseModalTitle').textContent = 'New Case Record';
   qs('saveCaseBtn').classList.remove('hidden');
   qs('updateCaseBtn').classList.add('hidden');
@@ -695,6 +703,7 @@ function validateCaseForm() {
 
 function collectFormData() {
   const fd = new FormData();
+  fd.append('control_no', qs('control_no').value);
   [
     'datetime_received', 'sender', 'subject', 'nature_of_complaint', 'priority_level', 'target_date_sender',
     'referred_to', 'target_date', 'date_referred', 'action_taken', 'status', 'remarks', 'dtpo', 'victim',
@@ -777,9 +786,14 @@ function renderExistingAttachments() {
 }
 
 async function openRecord(id, mode) {
-  const r = await api(`/api/cases/${id}`);
+  const archived = mode === 'archived';
+  const r = await api(`/api/${archived ? 'archived-cases' : 'cases'}/${id}`);
   resetForm();
   qs('caseId').value = r.id;
+  qs('control_no').value = r.control_no;
+  qs('historyBtn').dataset.number = r.control_no;
+  qs('historyBtn').classList.remove('hidden');
+  qs('restoreBtn').classList.toggle('hidden', !archived || !hasPermission('cases:write'));
 
   [
     'datetime_received', 'sender', 'subject', 'nature_of_complaint', 'priority_level', 'target_date_sender',
@@ -800,8 +814,8 @@ async function openRecord(id, mode) {
   renderExistingAttachments();
   showRemarksRequiredHint();
 
-  if (mode === 'view') {
-    qs('caseModalTitle').textContent = 'View Record';
+  if (mode === 'view' || archived) {
+    qs('caseModalTitle').textContent = archived ? 'Archived case' : 'View Record';
     setReadonly(true);
   } else {
     if (!hasPermission('cases:write')) {
@@ -819,6 +833,7 @@ async function openRecord(id, mode) {
 }
 
 function bindEvents() {
+  bindCaseHistory();
   if (currentUser.desktopBackup && hasPermission('users:manage')) {
     qs('backupBtn').classList.remove('hidden');
     qs('backupBtn').addEventListener('click', async () => {
@@ -974,7 +989,7 @@ function bindEvents() {
   qs('caseForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     hideFormMessage();
-    if (isSubmitting) return;
+    if (isSubmitting || formReadonly) return;
     if (qs('caseId').value) {
       qs('updateCaseBtn').click();
       return;
@@ -1060,17 +1075,19 @@ function bindEvents() {
     if (formReadonly) return;
     const id = qs('caseId').value;
     if (!id) return;
-    if (!confirm('Delete this record?')) return;
+    if (isSubmitting || !await confirmRecordChange('archive')) return;
     try {
+      isSubmitting = true;
       setLoading(true);
       await api(`/api/cases/${id}`, { method: 'DELETE' });
       closeCasePanel();
       await refreshCurrentView();
       if (hasPermission('audit:read')) await loadActivityLog();
-      showToast('Record deleted successfully.');
+      showToast('Case moved to Archived Cases.');
     } catch (err) {
-      showToast(err.message || 'Delete failed.', 'error');
+      showToast(err.message || 'Archive failed.', 'error');
     } finally {
+      isSubmitting = false;
       setLoading(false);
     }
   });

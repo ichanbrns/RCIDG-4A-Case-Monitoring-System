@@ -39,6 +39,8 @@ beforeEach(async () => {
      investigator_in_charge,archived,updated_at,attachments_json)
     VALUES ('A','2026-01-01','A','Subject','Test','REFERRED','On Going Investigation','B',1,'now',?)`,
     [JSON.stringify([{ name: 'test.pdf', path: '/uploads/test.pdf' }])]);
+  await query(`INSERT INTO case_history(case_id,action,username,created_at,changes_json)
+    SELECT id,'ARCHIVE','test','2026-12-01','{"archived":{"from":0,"to":1}}' FROM referred_cases`);
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -54,11 +56,13 @@ test('default storage uses the Windows desktop folder and respects overrides', (
 
 test('round trip restores archived records, binary and extra files, with reversible safety copy', async () => {
   const folder = backup();
+  await query('DELETE FROM case_history');
   await query("UPDATE referred_cases SET subject='Changed'");
   fs.writeFileSync(path.join(uploads, 'new.jpg'), 'new');
   fs.writeFileSync(path.join(uploads, 'test.pdf'), 'changed');
   run('scripts/restore-db.js', folder);
   expect(await query('SELECT subject, archived FROM referred_cases')).toEqual([{ subject: 'Subject', archived: 1 }]);
+  expect(await query('SELECT action FROM case_history')).toEqual([{ action: 'ARCHIVE' }]);
   expect(fs.readFileSync(path.join(uploads, 'test.pdf'))).toEqual(Buffer.from([0, 24, 255]));
   expect(fs.readdirSync(uploads).sort()).toEqual(['extra.png', 'test.pdf']);
   const safety = path.join(root, 'backups', fs.readdirSync(path.join(root, 'backups'))[0]);

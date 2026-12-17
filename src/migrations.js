@@ -85,6 +85,33 @@ const migrations = [
 
       await run(`UPDATE users SET role='Staff' WHERE role='Investigator'`);
     }
+  },
+  {
+    name: '003_case_history_and_control_numbers',
+    up: async () => {
+      await run(`CREATE TABLE IF NOT EXISTS case_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        case_id INTEGER NOT NULL REFERENCES referred_cases(id),
+        action TEXT NOT NULL, username TEXT NOT NULL, created_at TEXT NOT NULL,
+        changes_json TEXT NOT NULL
+      )`);
+      await run('CREATE INDEX IF NOT EXISTS history_by_case ON case_history(case_id, id)');
+      // Never renumber existing records. On older databases with conflicts,
+      // triggers enforce uniqueness for new numbers while corrections are made.
+      const key = 'upper(trim(control_no))';
+      const conflict = await get(`SELECT 1 FROM referred_cases GROUP BY ${key} HAVING count(*) > 1 LIMIT 1`);
+      await run(`CREATE ${conflict ? '' : 'UNIQUE'} INDEX IF NOT EXISTS case_control_key ON referred_cases(${key})`);
+      if (conflict) {
+        for (const [name, operation, condition] of [
+          ['insert', 'INSERT', '1'],
+          ['update', 'UPDATE OF control_no', 'upper(trim(OLD.control_no)) <> upper(trim(NEW.control_no))']
+        ]) {
+          await run(`CREATE TRIGGER IF NOT EXISTS control_guard_${name} BEFORE ${operation} ON referred_cases
+            WHEN ${condition} AND EXISTS (SELECT 1 FROM referred_cases WHERE ${key}=upper(trim(NEW.control_no)))
+            BEGIN SELECT RAISE(ABORT, 'duplicate_control_no'); END`);
+        }
+      }
+    }
   }
 ];
 

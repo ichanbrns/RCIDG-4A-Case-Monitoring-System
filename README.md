@@ -182,6 +182,13 @@ Current test coverage includes:
 
 ---
 
+## Case records
+
+- Leave **Control No.** blank on a new case to generate a number. Manually entered numbers are trimmed and checked across active and archived records. SQLite compares ASCII letters without regard to case. Editing an existing case with a blank number keeps its current number.
+- Open a record and choose **Archive** to remove it from active lists, totals and exports. Open **Archived Cases** to search, inspect attachments or restore the record. Restoration preserves its ID, status and attachments. If older records share a number, no records are automatically renumbered. Supply a unique number when restoring a conflicting record.
+- Choose **History** on an active or archived case to see saved changes, including previous and new values, attachment names, timestamps and the editor. Field history starts with version 1.1.3. Earlier changes cannot be reconstructed. Earlier archive dates appear when recorded in the activity log.
+- The existing case read and write permissions apply. Complete database backups include the history. To exercise the workflow using temporary data, run the Electron test script **scripts/check-case-history.js** with ELECTRON_RUN_AS_NODE unset.
+
 ## Storage, backup and recovery
 
 The default is **%APPDATA%\Case Monitoring System**. If only the old Electron development profile has a database, every launcher uses **%APPDATA%\case-monitoting-system** in place. When both exist the first folder wins. An explicit CMS_STORAGE_ROOT overrides both. The application never merges databases. Only one process can use the storage folder at a time.

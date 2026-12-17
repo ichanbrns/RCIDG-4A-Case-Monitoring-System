@@ -12,6 +12,7 @@ const { env, constants } = require('./config');
 const logger = require('./logger');
 const { run, get, all } = require('./db');
 const { runMigrations } = require('./migrations');
+const { saveCase } = require('./case-records');
 
 const app = express();
 const PORT = env.port;
@@ -116,8 +117,8 @@ function validateCase(payload) {
   return null;
 }
 
-async function logAudit(req, { action, module, affectedRecordId = '', recordLabel = '', details = '' }) {
-  await run(
+async function logAudit(req, { action, module, affectedRecordId = '', recordLabel = '', details = '' }, write = run) {
+  await write(
     `INSERT INTO activity_logs (user_id, username, action, module, ip_address, record_label, affected_record_id, details, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
@@ -176,8 +177,8 @@ const apiRateLimiter = createRateLimiter({
   keyGenerator: (req) => `api:${req.session?.user?.id || getClientIp(req)}`
 });
 
-function applyFilters(query) {
-  const where = ['archived = 0'];
+function applyFilters(query, archived = false) {
+  const where = [archived ? 'archived = 1' : 'archived = 0'];
   const params = [];
   if (query.search) {
     const s = `%${sanitizeText(query.search, 120)}%`;
@@ -421,124 +422,76 @@ app.get('/api/cases/summary', requirePermissions('cases:read'), async (req, res,
   }
 });
 
-app.get('/api/cases/:id', requirePermissions('cases:read'), async (req, res, next) => {
-  try {
-    const row = await get(`SELECT * FROM referred_cases WHERE id=?`, [req.params.id]);
-    if (!row) return apiError(res, 404, 'CASE_NOT_FOUND', 'Not found');
-    return res.json({ ...row, attachments: parseAttachments(row.attachments_json) });
-  } catch (error) {
-    return next(error);
-  }
+app.get('/api/archived-cases', requirePermissions('cases:read'), async (req, res) => {
+  const { where, params } = applyFilters(req.query, true);
+  const rows = await all(`SELECT id, control_no, subject, investigator_in_charge, status, updated_at,
+    COALESCE(
+      (SELECT created_at FROM case_history WHERE case_id=referred_cases.id AND action='ARCHIVE'
+       ORDER BY id DESC LIMIT 1),
+      (SELECT created_at FROM activity_logs WHERE affected_record_id=CAST(referred_cases.id AS TEXT)
+       AND module='cases' AND action='CASE_DELETE' ORDER BY id DESC LIMIT 1)
+    ) AS archived_at
+    FROM referred_cases ${where} ORDER BY updated_at DESC, id DESC`, params);
+  res.json(rows);
 });
 
-app.post('/api/cases', requirePermissions('cases:write'), upload.array('attachments', uploadLimits.files), async (req, res, next) => {
-  try {
-    const payload = normalizeCasePayload(req.body);
-    const err = validateCase(payload);
-    if (err) return apiError(res, 400, 'CASE_VALIDATION', err);
+for (const [route, archived] of [['/api/cases/:id', 0], ['/api/archived-cases/:id', 1]]) {
+  app.get(route, requirePermissions('cases:read'), async (req, res) => {
+    const row = await get('SELECT * FROM referred_cases WHERE id=? AND archived=?', [req.params.id, archived]);
+    if (!row) return apiError(res, 404, 'CASE_NOT_FOUND', 'Case not found.');
+    res.json({ ...row, attachments: parseAttachments(row.attachments_json) });
+  });
+}
 
-    const files = (req.files || []).map((f) => ({ name: f.originalname, path: `/uploads/${f.filename}` }));
-    const generatedControlNo = payload.control_no || `RFU4A-${Date.now()}`;
-    const t = now();
-    const r = await run(
-      `INSERT INTO referred_cases (
-        control_no, datetime_received, sender, subject, nature_of_complaint, priority_level, target_date_sender, referred_to, target_date,
-        date_referred, action_taken, status, remarks, dtpo, victim, suspect, synopsis, investigator_in_charge,
-        attachments_json, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        generatedControlNo,
-        payload.datetime_received,
-        payload.sender,
-        payload.subject,
-        payload.nature_of_complaint,
-        payload.priority_level,
-        payload.target_date_sender,
-        payload.referred_to,
-        payload.target_date,
-        payload.date_referred,
-        payload.action_taken,
-        payload.status,
-        payload.remarks,
-        payload.dtpo,
-        payload.victim,
-        payload.suspect,
-        payload.synopsis,
-        payload.investigator_in_charge,
-        JSON.stringify(files),
-        t
-      ]
-    );
-    await logAudit(req, { action: 'CASE_CREATE', module: 'cases', affectedRecordId: r.lastID, recordLabel: generatedControlNo });
-    const created = await get(`SELECT * FROM referred_cases WHERE id=?`, [r.lastID]);
-    res.status(201).json({ ...created, attachments: parseAttachments(created.attachments_json) });
-  } catch (error) {
-    next(error);
-  }
+app.get('/api/cases/:id/history', requirePermissions('cases:read'), async (req, res) => {
+  const row = await get('SELECT id FROM referred_cases WHERE id=?', [req.params.id]);
+  if (!row) return apiError(res, 404, 'CASE_NOT_FOUND', 'Case not found.');
+  const entries = await all('SELECT * FROM case_history WHERE case_id=? ORDER BY id DESC', [row.id]);
+  res.json(entries.map(({ changes_json, ...entry }) => ({ ...entry, changes: JSON.parse(changes_json) })));
 });
 
-app.put('/api/cases/:id', requirePermissions('cases:write'), upload.array('attachments', uploadLimits.files), async (req, res, next) => {
-  try {
-    const current = await get(`SELECT * FROM referred_cases WHERE id=?`, [req.params.id]);
-    if (!current) return apiError(res, 404, 'CASE_NOT_FOUND', 'Not found');
+function caseAction(action) {
+  return async (req, res, next) => {
+    let files = req.files || [];
+    let committed = false;
+    try {
+      const body = req.body || {};
+      const payload = normalizeCasePayload(body);
+      if (String(body.control_no || '').trim().length > 120) {
+        return apiError(res, 400, 'CASE_VALIDATION', 'Control numbers must be at most 120 characters.');
+      }
+      if (action === 'CREATE' || action === 'UPDATE') {
+        const error = validateCase(payload);
+        if (error) return apiError(res, 400, 'CASE_VALIDATION', error);
+      }
+      const row = await saveCase({
+        action, id: req.params.id, payload, files, username: req.session.user.username,
+        keep: body.keep_attachments === undefined ? undefined : parseJsonArray(body.keep_attachments, null),
+        audit: (write, record) => logAudit(req, {
+          action: 'CASE_' + action, module: 'cases', affectedRecordId: record.id, recordLabel: record.control_no
+        }, write)
+      });
+      committed = true;
+      if (action === 'ARCHIVE') return res.json({ ok: true });
+      return res.status(action === 'CREATE' ? 201 : 200).json({ ...row, attachments: parseAttachments(row.attachments_json) });
+    } catch (error) {
+      if (error.caseCode) return apiError(res, error.status, error.caseCode, error.message);
+      if (error.code === 'SQLITE_CONSTRAINT' && /case_control_key|duplicate_control_no/.test(error.message)) {
+        return apiError(res, 409, 'DUPLICATE_CONTROL_NO', 'This control number is already in use.');
+      }
+      return next(error);
+    } finally {
+      if (!committed) await Promise.all(files.map(file => fs.promises.unlink(file.path)
+        .catch(error => logger.warn('Could not remove unsaved attachment', { message: error.message }))));
+    }
+  };
+}
 
-    const payload = normalizeCasePayload(req.body);
-    const err = validateCase(payload);
-    if (err) return apiError(res, 400, 'CASE_VALIDATION', err);
-
-    const keep = req.body.keep_attachments ? parseJsonArray(req.body.keep_attachments, []) : parseAttachments(current.attachments_json);
-    const add = (req.files || []).map((f) => ({ name: f.originalname, path: `/uploads/${f.filename}` }));
-    const resolvedControlNo = payload.control_no || current.control_no;
-
-    await run(
-      `UPDATE referred_cases SET
-        control_no=?, datetime_received=?, sender=?, subject=?, nature_of_complaint=?, target_date_sender=?, referred_to=?, target_date=?,
-        priority_level=?, date_referred=?, action_taken=?, status=?, remarks=?, dtpo=?, victim=?, suspect=?, synopsis=?, investigator_in_charge=?,
-        attachments_json=?, updated_at=?
-       WHERE id=?`,
-      [
-        resolvedControlNo,
-        payload.datetime_received,
-        payload.sender,
-        payload.subject,
-        payload.nature_of_complaint,
-        payload.target_date_sender,
-        payload.referred_to,
-        payload.target_date,
-        payload.priority_level,
-        payload.date_referred,
-        payload.action_taken,
-        payload.status,
-        payload.remarks,
-        payload.dtpo,
-        payload.victim,
-        payload.suspect,
-        payload.synopsis,
-        payload.investigator_in_charge,
-        JSON.stringify([...keep, ...add]),
-        now(),
-        req.params.id
-      ]
-    );
-    await logAudit(req, { action: 'CASE_UPDATE', module: 'cases', affectedRecordId: req.params.id, recordLabel: resolvedControlNo });
-    const updated = await get(`SELECT * FROM referred_cases WHERE id=?`, [req.params.id]);
-    res.json({ ...updated, attachments: parseAttachments(updated.attachments_json) });
-  } catch (error) {
-    next(error);
-  }
-});
-
-app.delete('/api/cases/:id', requirePermissions('cases:write'), async (req, res, next) => {
-  try {
-    const row = await get(`SELECT * FROM referred_cases WHERE id=?`, [req.params.id]);
-    if (!row) return apiError(res, 404, 'CASE_NOT_FOUND', 'Not found');
-    await run(`UPDATE referred_cases SET archived=1, updated_at=? WHERE id=?`, [now(), req.params.id]);
-    await logAudit(req, { action: 'CASE_DELETE', module: 'cases', affectedRecordId: req.params.id, recordLabel: row.control_no });
-    res.json({ ok: true });
-  } catch (error) {
-    next(error);
-  }
-});
+const caseUpload = upload.array('attachments', uploadLimits.files);
+app.post('/api/cases', requirePermissions('cases:write'), caseUpload, caseAction('CREATE'));
+app.put('/api/cases/:id', requirePermissions('cases:write'), caseUpload, caseAction('UPDATE'));
+app.delete('/api/cases/:id', requirePermissions('cases:write'), caseAction('ARCHIVE'));
+app.post('/api/cases/:id/restore', requirePermissions('cases:write'), caseAction('RESTORE'));
 
 app.get('/api/activity-logs', requirePermissions('audit:read'), async (req, res, next) => {
   try {
@@ -714,7 +667,7 @@ app.get('/api/reports/cases.pdf', requirePermissions('reports:generate'), async 
 
 app.get('/api/cases/:id/report.pdf', requirePermissions('reports:generate'), async (req, res, next) => {
   try {
-    const r = await get(`SELECT * FROM referred_cases WHERE id=?`, [req.params.id]);
+    const r = await get(`SELECT * FROM referred_cases WHERE id=? AND archived=0`, [req.params.id]);
     if (!r) return apiError(res, 404, 'CASE_NOT_FOUND', 'Not found');
     await logAudit(req, { action: 'REPORT_GENERATE_INDIVIDUAL', module: 'reports', recordLabel: r.control_no, affectedRecordId: req.params.id });
     res.setHeader('Content-Type', 'application/pdf');

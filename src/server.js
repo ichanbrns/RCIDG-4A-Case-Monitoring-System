@@ -13,6 +13,9 @@ const logger = require('./logger');
 const { run, get, all } = require('./db');
 const { runMigrations } = require('./migrations');
 const { saveCase } = require('./case-records');
+const batches = require('./upload-batches');
+const { batchBytes } = require('../public/upload-policy');
+const { Transform } = require('node:stream');
 
 const app = express();
 const PORT = env.port;
@@ -252,23 +255,29 @@ async function reportRowsAndSummary(query) {
   };
 }
 
-const storage = multer.diskStorage({
-  destination: (_, __, cb) => cb(null, env.uploadDir),
-  filename: (_, file, cb) => {
-    const cleaned = sanitizeText(file.originalname, 160).replace(/[^a-zA-Z0-9._-]/g, '_');
-    cb(null, `${Date.now()}_${cleaned}`);
-  }
+// Older multipart clients share the same inclusive aggregate limit as chunked saves.
+const disk = multer.diskStorage({
+  destination: env.uploadDir,
+  filename: (_, file, cb) => cb(null, batches.filename(file.originalname))
 });
-
-const uploadLimits = { files: 20, fileSize: 15 * 1024 * 1024 };
 const upload = multer({
-  storage,
-  limits: uploadLimits,
+  storage: {
+    _handleFile(req, file, cb) {
+      const meter = new Transform({
+        transform(data, encoding, done) {
+          req.uploadBytes = (req.uploadBytes || 0) + data.length;
+          done(null, req.uploadBytes <= batchBytes ? data : undefined);
+        }
+      });
+      file.stream.on('error', () => meter.end());
+      disk._handleFile(req, { ...file, stream: file.stream.pipe(meter) }, cb);
+    },
+    _removeFile: disk._removeFile.bind(disk)
+  },
+  limits: { fileSize: batchBytes + 1 },
   fileFilter: (_, file, cb) => {
-    const ext = path.extname(String(file.originalname || '').toLowerCase());
-    if (!constants.allowedAttachmentExtensions.has(ext)) {
-      return cb(Object.assign(new Error('Unsupported file type. Allowed: PDF, DOC, DOCX, XLS, XLSX, JPG, JPEG, PNG'), { code: 'UNSUPPORTED_ATTACHMENT' }));
-    }
+    try { batches.validateName(file.originalname); }
+    catch (error) { return cb(error); }
     return cb(null, true);
   }
 });
@@ -277,7 +286,7 @@ app.disable('x-powered-by');
 let activeRequests = 0;
 let maintenance = false;
 async function withMaintenance(action) {
-  if (maintenance || activeRequests) throw new Error('Storage is busy. Please retry after the current operation finishes.');
+  if (maintenance || activeRequests || batches.transferring()) throw new Error('Storage is busy. Please retry after the current operation finishes.');
   maintenance = true;
   try { return await action(); }
   finally { maintenance = false; }
@@ -354,6 +363,9 @@ app.get('/api/me', requireAuth, (req, res) => {
   res.json({ ...req.session.user, permissions: ROLE_PERMISSIONS[role] || [], desktopBackup: !!app.locals.desktopBackup });
 });
 
+batches.mount(app, requireAuth, requirePermissions('cases:write'), apiRateLimiter, createRateLimiter({
+  windowMs: 60 * 1000, max: 30000, keyGenerator: req => req.sessionID
+}));
 app.use('/api', requireAuth, apiRateLimiter);
 
 app.post('/api/desktop-backup', requirePermissions('users:manage'), async (req, res) => {
@@ -453,9 +465,11 @@ app.get('/api/cases/:id/history', requirePermissions('cases:read'), async (req, 
 function caseAction(action) {
   return async (req, res, next) => {
     let files = req.files || [];
+    let batch;
     let committed = false;
     try {
       const body = req.body || {};
+      if (req.uploadBytes > batchBytes) return apiError(res, 413, 'LIMIT_BATCH_SIZE', 'Choose up to 1 GB of new files per save.');
       const payload = normalizeCasePayload(body);
       if (String(body.control_no || '').trim().length > 120) {
         return apiError(res, 400, 'CASE_VALIDATION', 'Control numbers must be at most 120 characters.');
@@ -463,6 +477,15 @@ function caseAction(action) {
       if (action === 'CREATE' || action === 'UPDATE') {
         const error = validateCase(payload);
         if (error) return apiError(res, 400, 'CASE_VALIDATION', error);
+        if (body.uploadBatch !== undefined) {
+          if (files.length) return apiError(res, 400, 'MIXED_UPLOAD', 'Use one upload method per save.');
+          batch = await batches.claim(req, action);
+          if (batch.result) {
+            committed = true;
+            return res.json(batch.result);
+          }
+          files = batch.files;
+        }
       }
       const row = await saveCase({
         action, id: req.params.id, payload, files, username: req.session.user.username,
@@ -472,6 +495,7 @@ function caseAction(action) {
         }, write)
       });
       committed = true;
+      if (batch) await batches.complete(batch, { id: row.id, control_no: row.control_no });
       if (action === 'ARCHIVE') return res.json({ ok: true });
       return res.status(action === 'CREATE' ? 201 : 200).json({ ...row, attachments: parseAttachments(row.attachments_json) });
     } catch (error) {
@@ -483,11 +507,12 @@ function caseAction(action) {
     } finally {
       if (!committed) await Promise.all(files.map(file => fs.promises.unlink(file.path)
         .catch(error => logger.warn('Could not remove unsaved attachment', { message: error.message }))));
+      if (!committed && batch) await batches.discard(batch);
     }
   };
 }
 
-const caseUpload = upload.array('attachments', uploadLimits.files);
+const caseUpload = upload.array('attachments');
 app.post('/api/cases', requirePermissions('cases:write'), caseUpload, caseAction('CREATE'));
 app.put('/api/cases/:id', requirePermissions('cases:write'), caseUpload, caseAction('UPDATE'));
 app.delete('/api/cases/:id', requirePermissions('cases:write'), caseAction('ARCHIVE'));
@@ -710,13 +735,12 @@ app.get('/api/cases/:id/report.pdf', requirePermissions('reports:generate'), asy
 
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
-  if (err.code === 'UNSUPPORTED_ATTACHMENT') return apiError(res, 415, err.code, err.message);
+  if (err.caseCode) return apiError(res, err.status, err.caseCode, err.message);
+  if (err.type === 'entity.too.large') return apiError(res, 413, 'REQUEST_TOO_LARGE', 'Upload chunk or metadata too large.');
+  if (err.code === 'ENOSPC') return apiError(res, 507, 'NO_SPACE', 'Not enough disk space to save these files.');
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      return apiError(res, 413, err.code, 'Each file must be under ' + uploadLimits.fileSize / 1048576 + ' MB.');
-    }
-    if (err.code === 'LIMIT_FILE_COUNT') {
-      return apiError(res, 413, err.code, 'Choose at most ' + uploadLimits.files + ' new files per save.');
+      return apiError(res, 413, err.code, 'Choose up to 1 GB of new files per save.');
     }
     return apiError(res, 400, err.code, err.message);
   }

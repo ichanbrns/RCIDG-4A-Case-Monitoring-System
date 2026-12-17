@@ -711,7 +711,6 @@ function collectFormData() {
   ].forEach((id) => fd.append(id, qs(id).value));
 
   fd.append('keep_attachments', JSON.stringify(existingAttachments));
-  pendingAttachments.forEach((f) => fd.append('attachments', f));
   return fd;
 }
 
@@ -724,11 +723,7 @@ function isAllowedAttachment(file) {
   return ALLOWED_ATTACHMENT_EXTENSIONS.has(getFileExtension(file?.name || ''));
 }
 
-// Match the multipart limits in src/server.js. Busboy stops at the byte boundary.
 const MB = 1024 * 1024;
-const MAX_FILES = 20;
-const FILE_LIMIT_MB = 15;
-const LARGE_BATCH_MB = 50;
 
 function uploadSize(bytes) {
   if (!bytes) return '0 MB';
@@ -738,13 +733,12 @@ function uploadSize(bytes) {
 
 function addSelectedFiles(files) {
   const next = pendingAttachments.slice();
+  let total = next.reduce((sum, file) => sum + file.size, 0);
   for (const file of files) {
     if (!isAllowedAttachment(file)) return 'Unsupported file type. Choose a supported document or image.';
-    if (file.size >= FILE_LIMIT_MB * MB) {
-      return file.name + ' must be under ' + FILE_LIMIT_MB + ' MB.';
-    }
-    if (next.some(f => f.name === file.name && f.size === file.size && f.lastModified === file.lastModified)) continue;
-    if (next.length >= MAX_FILES) return 'Choose at most ' + MAX_FILES + ' new files per save.';
+    if (next.includes(file)) continue;
+    total += file.size;
+    if (total > uploadPolicy.batchBytes) return 'The selected files exceed 1 GB (1,024 MB).';
     next.push(file);
   }
   pendingAttachments = next;
@@ -754,11 +748,10 @@ function addSelectedFiles(files) {
 function renderPendingAttachments() {
   const total = pendingAttachments.reduce((bytes, file) => bytes + file.size, 0);
   qs('uploadSummary').hidden = formReadonly;
-  qs('uploadLimits').textContent = 'Up to ' + MAX_FILES + ' new files per save. Under ' + FILE_LIMIT_MB + ' MB each.';
-  qs('uploadUsage').textContent = pendingAttachments.length + ' / ' + MAX_FILES + ' files selected · ' +
-    uploadSize(total) + ' total · Batch limit: under ' + MAX_FILES * FILE_LIMIT_MB + ' MB';
-  qs('uploadAdvice').textContent = total >= LARGE_BATCH_MB * MB
-    ? 'Large uploads may take longer. You can save fewer files now and add the rest by editing this record.' : '';
+  qs('uploadLimits').textContent = 'Up to 1 GB (1,024 MB) of new attachments per save.';
+  qs('uploadUsage').textContent = pendingAttachments.length + ' selected · ' + uploadSize(total) +
+    ' used · ' + uploadSize(uploadPolicy.batchBytes - total) + ' available';
+  qs('uploadAdvice').textContent = total ? 'Uploads continue in the background after you confirm. Keep the app open.' : '';
   qs('uploadError').textContent = '';
   const box = qs('newAttachmentsList');
   if (!pendingAttachments.length) {
@@ -834,6 +827,7 @@ async function openRecord(id, mode) {
 
 function bindEvents() {
   bindCaseHistory();
+  initUploadControls();
   if (currentUser.desktopBackup && hasPermission('users:manage')) {
     qs('backupBtn').classList.remove('hidden');
     qs('backupBtn').addEventListener('click', async () => {
@@ -996,23 +990,7 @@ function bindEvents() {
     }
     if (!validateCaseForm() || !await confirmRecordChange('save')) return;
 
-    try {
-      isSubmitting = true;
-      qs('saveCaseBtn').disabled = true;
-      setLoading(true);
-      await api('/api/cases', { method: 'POST', body: collectFormData() });
-      closeCasePanel();
-      currentPage = 1;
-      await refreshCurrentView();
-      if (hasPermission('audit:read')) await loadActivityLog();
-      showToast('Record added successfully.');
-    } catch (err) {
-      showFormMessage(err.message || 'Unable to save record. Please check all fields.');
-    } finally {
-      setLoading(false);
-      isSubmitting = false;
-      qs('saveCaseBtn').disabled = false;
-    }
+    await submitCase();
   });
 
   qs('updateCaseBtn').addEventListener('click', async () => {
@@ -1053,22 +1031,7 @@ function bindEvents() {
 
     if (!validateCaseForm() || !await confirmRecordChange('update')) return;
 
-    try {
-      isSubmitting = true;
-      qs('updateCaseBtn').disabled = true;
-      setLoading(true);
-      await api(`/api/cases/${id}`, { method: 'PUT', body: collectFormData() });
-      closeCasePanel();
-      await refreshCurrentView();
-      if (hasPermission('audit:read')) await loadActivityLog();
-      showToast('Record updated successfully.');
-    } catch (err) {
-      showFormMessage(err.message || 'Unable to update record. Please check all fields.');
-    } finally {
-      setLoading(false);
-      isSubmitting = false;
-      qs('updateCaseBtn').disabled = false;
-    }
+    await submitCase(id);
   });
 
   qs('deleteCaseBtn').addEventListener('click', async () => {

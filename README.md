@@ -189,6 +189,14 @@ Current test coverage includes:
 - Choose **History** on an active or archived case to see saved changes, including previous and new values, attachment names, timestamps and the editor. Field history starts with version 1.1.3. Earlier changes cannot be reconstructed. Earlier archive dates appear when recorded in the activity log.
 - The existing case read and write permissions apply. Complete database backups include the history. To exercise the workflow using temporary data, run the Electron test script **scripts/check-case-history.js** with ELECTRON_RUN_AS_NODE unset.
 
+## Attachment uploads
+
+Select up to 1 GB (1,024 MB or 1,073,741,824 bytes) of new files per save. The limit includes the exact boundary for one file or multiple files combined. Existing attachments do not count. The old 15 MB per-file and 20-file limits have been removed. The server still limits the JSON selection metadata to 2 MB.
+
+After confirmation, the form minimizes and a progress panel shows the current file, percentage and remaining size. You can search, filter and view reports while the upload runs. Finish or cancel the current upload before opening another record, signing out or running a backup. Cancellation is unavailable during the final save.
+
+Each 4 MB chunk is acknowledged separately. Temporary connection failures retry up to four times. Keep the app open until the transfer finishes.
+
 ## Storage, backup and recovery
 
 The default is **%APPDATA%\Case Monitoring System**. If only the old Electron development profile has a database, every launcher uses **%APPDATA%\case-monitoting-system** in place. When both exist the first folder wins. An explicit CMS_STORAGE_ROOT overrides both. The application never merges databases. Only one process can use the storage folder at a time.

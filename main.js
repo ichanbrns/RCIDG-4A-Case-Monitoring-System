@@ -76,6 +76,14 @@ async function createMainWindow() {
   });
 
   const origin = 'http://127.0.0.1:' + server.address().port;
+  mainWindow.webContents.on('will-prevent-unload', event => {
+    const choice = dialog.showMessageBoxSync(mainWindow, {
+      type: 'warning', message: 'An attachment upload is still in progress.',
+      detail: 'Leaving now can interrupt the save. Keep the app open to finish.',
+      buttons: ['Keep uploading', 'Leave anyway'], defaultId: 0, cancelId: 0
+    });
+    if (choice === 1) event.preventDefault();
+  });
   await require('./src/desktop-backup').setupDesktopBackup(mainWindow, serverModule);
   await mainWindow.loadURL(origin + '/login.html');
 

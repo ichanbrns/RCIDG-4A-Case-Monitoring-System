@@ -19,6 +19,7 @@ node_modules/.package-lock.json
 /backups/
 /.cms.lock
 /.cms-restore/
+/.cms-upload-parts/
 /CMS-rescue-*/
 /temp_test_files/
 /tests/.tmp-test-storage*/

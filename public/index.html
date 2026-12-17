@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Case Monitoring System</title>
     <link rel="icon" type="image/x-icon" href="/cidg.ico" />
-    <link rel="stylesheet" href="/styles.css?v=20261217a" />
+    <link rel="stylesheet" href="/styles.css?v=20261217b" />
     <link rel="stylesheet" href="/vendor/flatpickr.min.css" />
   </head>
   <body>
@@ -230,6 +230,12 @@
       </main>
     </div>
 
+    <aside id="transferPanel" aria-label="Attachment upload" hidden>
+      <div class="transfer-heading"><strong>Uploading attachments</strong><button type="button" id="cancelUpload" class="btn">Cancel</button></div>
+      <div id="transferStage"></div>
+      <progress id="transferProgress" aria-label="Upload progress" max="100" value="0"></progress>
+      <div id="transferAmount" role="status"></div>
+    </aside>
     <!-- Update notification -->
     <div id="updateBanner" class="update-banner hidden">
       <span id="updateMessage">Update available</span>
@@ -399,7 +405,9 @@
     </div>
 
     <script src="/case-history.js?v=20261217a"></script>
-    <script src="/app.js?v=20261217a"></script>
+    <script src="/upload-policy.js"></script>
+    <script src="/uploads.js?v=20261217b"></script>
+    <script src="/app.js?v=20261217b"></script>
     <script src="/vendor/flatpickr.min.js"></script>
     <div id="toast" class="toast"></div>
     <div id="globalLoader" class="global-loader hidden">Loading...</div>

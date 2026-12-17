@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Case Monitoring System</title>
     <link rel="icon" type="image/x-icon" href="/cidg.ico" />
-    <link rel="stylesheet" href="/styles.css?v=20261216q" />
+    <link rel="stylesheet" href="/styles.css?v=20261217c" />
     <link rel="stylesheet" href="/vendor/flatpickr.min.css" />
   </head>
   <body>
@@ -21,8 +21,10 @@
 
         <nav class="menu">
           <button class="menu-item active" data-view="caseMonitoring"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Dashboard</button>
+          <button class="menu-item" data-view="archiveView"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg>Archived Cases</button>
           <button class="menu-item" data-view="activityLog" data-permission="audit:read"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg>Activity Log</button>
           <button class="menu-item" data-view="userManagement" data-permission="users:manage"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 3a4 4 0 0 1 0 8M18 15q4 1 4 6"/></svg>User Management</button>
+          <button type="button" class="menu-item hidden" id="backupBtn"><svg aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/></svg>Backup &amp; restore</button>
           <button class="menu-item danger" id="logoutBtn"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5"/></svg>Logout</button>
         </nav>
       </aside>
@@ -134,7 +136,7 @@
             <table class="dashboard-table">
               <thead>
                 <tr>
-                  <th>Datetime Received</th>
+                  <th>Control No. / Received</th>
                   <th>Sender</th>
                   <th>Subject</th>
                   <th>Nature of Complaint</th>
@@ -157,6 +159,23 @@
               <tbody id="casesBody"></tbody>
             </table>
             <div class="empty-state" id="emptyState"><span aria-hidden="true" class="empty-folder">&#128194;</span><strong>No records found.</strong> Try adjusting your filters or add a new record.</div>
+          </div>
+        </section>
+
+        <section class="card view" id="archiveView">
+          <h2>Archived Cases</h2>
+          <p class="hint">Archived records keep their attachments and stay out of dashboard totals and reports.</p>
+          <form id="archiveFilter">
+            <input type="search" id="archiveSearch" aria-label="Search archived cases" placeholder="Control number, subject, sender or investigator" maxlength="120" />
+            <button class="btn primary">Search</button>
+            <button type="reset" class="btn">Reset</button>
+          </form>
+          <p class="hint" id="archiveCount" role="status"></p>
+          <div class="table-wrap" tabindex="0">
+            <table class="activity-table">
+              <thead><tr><th>Control No.</th><th>Subject</th><th>Investigator</th><th>Archived</th><th>Actions</th></tr></thead>
+              <tbody id="archiveBody"></tbody>
+            </table>
           </div>
         </section>
 
@@ -211,6 +230,14 @@
       </main>
     </div>
 
+    <aside id="transferPanel" aria-label="Attachment upload" hidden>
+      <div class="transfer-heading"><strong>Uploading attachments</strong><button type="button" id="cancelUpload" class="btn">Cancel</button></div>
+      <div id="transferStage"></div>
+      <progress id="transferProgress" aria-label="Upload progress" max="100" value="0"></progress>
+      <div id="transferAmount" role="status"></div>
+      <p id="transferNote" role="status"></p>
+      <button id="retryUpload" class="btn primary" type="button" hidden>Retry upload</button>
+    </aside>
     <!-- Update notification -->
     <div id="updateBanner" class="update-banner hidden">
       <span id="updateMessage">Update available</span>
@@ -226,6 +253,7 @@
         </div>
         <form id="caseForm" novalidate>
           <input type="hidden" id="caseId" />
+          <label>Control No.<input id="control_no" maxlength="120" placeholder="Leave blank to generate automatically" /></label>
           <div class="grid-2">
             <label>Datetime Received*<input id="datetime_received" type="datetime-local" placeholder="Select date and time" required /></label>
             <label>Sender*<input id="sender" required /></label>
@@ -271,13 +299,32 @@
             <button type="button" class="btn hidden" id="clearCaseBtn">Clear</button>
             <button type="submit" class="btn primary" id="saveCaseBtn">Save</button>
             <button type="button" class="btn" id="updateCaseBtn">Update</button>
-            <button type="button" class="btn" id="deleteCaseBtn">Delete</button>
+            <button type="button" class="btn hidden" id="historyBtn">History</button>
+            <button type="button" class="btn" id="deleteCaseBtn">Archive</button>
+            <button type="button" class="btn primary hidden" id="restoreBtn">Restore</button>
             <button type="button" class="btn" id="cancelCasePanelBtn">Cancel</button>
           </div>
         </form>
       </div>
     </div>
 
+    <dialog class="case-confirm" id="historyDialog" aria-labelledby="historyTitle">
+      <form method="dialog" class="modal-header"><h3 id="historyTitle">Case history</h3><button class="btn">Close</button></form>
+      <div id="historyEntries"></div>
+    </dialog>
+    <dialog class="case-confirm" id="restoreDialog" aria-labelledby="restoreTitle">
+      <form id="restoreForm">
+        <h3 id="restoreTitle">Restore case?</h3>
+        <p id="restoreDetail"></p>
+        <label>Control No.<input id="restoreNumber" required maxlength="120" /></label>
+        <small>Keep the original number unless it conflicts with another case.</small>
+        <p id="restoreError" role="alert"></p>
+        <div class="form-actions">
+          <button type="button" class="btn" id="cancelRestore">Cancel</button>
+          <button class="btn primary" id="confirmRestore">Restore case</button>
+        </div>
+      </form>
+    </dialog>
     <dialog class="case-confirm" id="logoutDialog" aria-labelledby="logoutTitle" aria-describedby="logoutMessage">
       <form method="dialog">
         <h3 id="logoutTitle">Log out?</h3>
@@ -333,7 +380,7 @@
           <table class="clear-view-table">
             <thead>
               <tr>
-                <th>Datetime Received</th>
+                <th>Control No. / Received</th>
                 <th>Sender</th>
                 <th>Subject</th>
                 <th>Nature of Complaint</th>
@@ -359,7 +406,10 @@
       </div>
     </div>
 
-    <script src="/app.js?v=20261216u"></script>
+    <script src="/case-history.js?v=20261217a"></script>
+    <script src="/upload-policy.js"></script>
+    <script src="/uploads.js?v=20261217c"></script>
+    <script src="/app.js?v=20261217c"></script>
     <script src="/vendor/flatpickr.min.js"></script>
     <div id="toast" class="toast"></div>
     <div id="globalLoader" class="global-loader hidden">Loading...</div>

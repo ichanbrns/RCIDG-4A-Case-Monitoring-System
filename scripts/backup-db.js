@@ -1,17 +1,10 @@
-const fs = require('fs');
-const path = require('path');
-const { env } = require('../src/config');
+const path = require('node:path');
+if (process.argv[2] === '--legacy') process.env.CMS_STORAGE_ROOT = path.resolve(__dirname, '..');
+const { acquireStorage } = require('../src/storage');
+const { createBackup } = require('../src/backup');
 
-const backupDir = process.env.BACKUP_DIR || path.join(env.storageRoot, 'backups');
-fs.mkdirSync(backupDir, { recursive: true });
-
-const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-const backupFile = path.join(backupDir, `rfu4a_referred_cases_${timestamp}.db`);
-
-if (!fs.existsSync(env.dbPath)) {
-  console.error(`Database file not found: ${env.dbPath}`);
-  process.exit(1);
-}
-
-fs.copyFileSync(env.dbPath, backupFile);
-console.log(`Backup created: ${backupFile}`);
+acquireStorage();
+createBackup().then(folder => console.log('Backup created: ' + folder)).catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

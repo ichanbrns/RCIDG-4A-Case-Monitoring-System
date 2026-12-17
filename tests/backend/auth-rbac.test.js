@@ -25,6 +25,10 @@ describe('Auth and RBAC integration', () => {
     await run('DELETE FROM referred_cases');
   });
 
+  test('attachment downloads require authentication', async () => {
+    await request(app).get('/uploads/test.pdf').expect(401);
+  });
+
   test('admin can login and access protected admin endpoint', async () => {
     const agent = request.agent(app);
     const login = await agent.post('/api/login').send({ username: 'admin', password: 'admin123' });
@@ -44,6 +48,7 @@ describe('Auth and RBAC integration', () => {
 
     expect(login.status).toBe(200);
     expect(login.body.role).toBe('Staff');
+    await agent.post('/api/desktop-backup').set('X-CMS-Desktop', '1').expect(403);
 
     const usersRes = await agent.get('/api/users');
     expect(usersRes.status).toBe(403);

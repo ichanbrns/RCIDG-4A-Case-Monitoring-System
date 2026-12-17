@@ -1,5 +1,13 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+contextBridge.exposeInMainWorld('uploadSources', {
+  capture: () => {
+    const picker = document.getElementById('attachments');
+    if (!(picker instanceof HTMLInputElement) || picker.type !== 'file') return [];
+    return ipcRenderer.sendSync('cms:selected-files', Array.from(picker.files, file => file.path));
+  }
+});
+
 contextBridge.exposeInMainWorld('updater', {
   onDownloadProgress: (cb) => {
     if (typeof cb !== 'function') return;

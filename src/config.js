@@ -2,24 +2,31 @@ const path = require('path');
 const os = require('os');
 
 const isProduction = process.env.NODE_ENV === 'production';
-const isElectronRuntime = Boolean(process.versions?.electron);
 const appDataBase = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
-
-const storageRoot =
-  process.env.CMS_STORAGE_ROOT ||
-  (isElectronRuntime ? path.join(appDataBase, 'Case Monitoring System') : __dirname + '/..');
+const dbFile = process.env.DB_FILE || 'rfu4a_referred_cases.db';
+if (!/^[a-z0-9_-][a-z0-9_.-]*$/i.test(dbFile) || dbFile.endsWith('.')) {
+  throw new Error('DB_FILE must be a filename inside the data folder.');
+}
+// Earlier development builds used the npm package name for Electron's userData.
+const desktop = path.join(appDataBase, 'Case Monitoring System');
+const previousDesktop = path.join(appDataBase, 'case-monitoting-system');
+const exists = require('node:fs').existsSync;
+const hasData = root => exists(path.join(root, 'data', dbFile)) || exists(path.join(root, '.cms-restore'));
+const storageRoot = path.resolve(process.env.CMS_STORAGE_ROOT ||
+  (!hasData(desktop) && hasData(previousDesktop) ? previousDesktop : desktop));
 
 module.exports = {
   env: {
     nodeEnv: process.env.NODE_ENV || 'development',
     isProduction,
     port: Number(process.env.PORT || 3000),
-    sessionSecret: process.env.SESSION_SECRET || 'change-me-in-env',
+    sessionSecret: process.env.SESSION_SECRET || require('node:crypto').randomBytes(32).toString('hex'),
     logLevel: process.env.LOG_LEVEL || 'info',
-    storageRoot: path.resolve(storageRoot),
+    storageRoot,
+    backupDir: path.resolve(process.env.BACKUP_DIR || path.join(storageRoot, 'backups')),
     dataDir: path.resolve(storageRoot, 'data'),
     uploadDir: path.resolve(storageRoot, 'uploads'),
-    dbPath: path.resolve(storageRoot, 'data', process.env.DB_FILE || 'rfu4a_referred_cases.db')
+    dbPath: path.join(storageRoot, 'data', dbFile)
   },
   constants: {
     roles: ['Admin', 'Staff', 'User'],

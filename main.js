@@ -52,7 +52,7 @@ function setupAutoUpdater() {
 }
 
 async function createMainWindow() {
-  process.env.CMS_STORAGE_ROOT = app.getPath('userData');
+  process.env.APPDATA ||= app.getPath('appData');
   process.env.SESSION_SECRET ||= require('node:crypto').randomBytes(32).toString('hex');
   logger = require('./src/logger');
   const serverModule = require(path.join(__dirname, 'server.js'));
@@ -61,6 +61,18 @@ async function createMainWindow() {
     throw new Error('startServer is not a function');
   }
   const server = await startServer(0, '127.0.0.1');
+  // Let a write already in flight finish its checkpoint before closing SQLite.
+  app.once('will-quit', event => {
+    event.preventDefault();
+    server.close();
+    const timeout = setTimeout(() => app.quit(), 5000);
+    require('./src/upload-batches').drain().then(() => {
+      require('./src/db').db.close(() => {
+        clearTimeout(timeout);
+        setImmediate(() => app.quit());
+      });
+    });
+  });
 
   mainWindow = new BrowserWindow({
     icon: path.join(__dirname, 'public', 'cidg.ico'),
@@ -75,7 +87,18 @@ async function createMainWindow() {
     }
   });
 
-  await mainWindow.loadURL('http://127.0.0.1:' + server.address().port + '/login.html');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  require('./src/upload-sources').registerSources(mainWindow, origin, require('electron').ipcMain);
+  mainWindow.webContents.on('will-prevent-unload', event => {
+    const choice = dialog.showMessageBoxSync(mainWindow, {
+      type: 'warning', message: 'An attachment upload is still in progress.',
+      detail: 'The upload is still being prepared. Wait for progress to begin before closing to enable automatic resumption.',
+      buttons: ['Keep uploading', 'Leave anyway'], defaultId: 0, cancelId: 0
+    });
+    if (choice === 1) event.preventDefault();
+  });
+  await require('./src/desktop-backup').setupDesktopBackup(mainWindow, serverModule);
+  await mainWindow.loadURL(origin + '/login.html');
 
   if (!app.isPackaged || !require('node:fs').existsSync(path.join(process.resourcesPath, 'app-update.yml'))) return;
   setupAutoUpdater();
@@ -98,11 +121,19 @@ async function createMainWindow() {
   }
 }
 
-app.whenReady().then(createMainWindow).catch((err) => {
-  (logger || console).error('Failed to initialize Electron app', { error: String(err?.message || err) });
-  dialog.showErrorBox('Startup Error', String(err?.message || err));
+if (!app.requestSingleInstanceLock()) {
   app.quit();
-});
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow?.isMinimized()) mainWindow.restore();
+    mainWindow?.focus();
+  });
+  app.whenReady().then(createMainWindow).catch((err) => {
+    (logger || console).error('Failed to initialize Electron app', { error: String(err?.message || err) });
+    dialog.showErrorBox('Startup Error', String(err?.message || err));
+    app.quit();
+  });
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

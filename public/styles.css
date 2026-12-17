@@ -632,6 +632,8 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
 .journal-scroll td[colspan] { padding: 40px; text-align: center; color: var(--muted); }
 #journalRows .btn { display: block; margin-top: 8px; padding: 4px 12px; font-size: 13px; }
 #journalEditor { width: min(620px, 94vw); max-height: 92vh; }
+/* Flatpickr positions the popup using viewport coordinates. */
+#journalEditor .flatpickr-calendar { position: fixed; }
 #journalEntryForm { display: grid; gap: 14px; }
 #journalEntryForm label { display: grid; gap: 6px; margin: 0; }
 #journalEntryForm textarea { font-family: inherit; line-height: 1.5; }
@@ -704,7 +706,7 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
   gap: var(--field-gap);
   align-items: end;
 }
-.record-dialog label {
+.record-dialog label, #journalEntryForm label:has(#journalDateTime) {
   position: relative;
   min-width: 0;
   margin: 0;
@@ -716,7 +718,7 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
   color: #475569;
 }
 .record-dialog #caseForm > :is(.grid-2, label:not(:first-of-type)) { margin-top: var(--field-gap); }
-.record-dialog :is(input, select, textarea) {
+.record-dialog :is(input, select, textarea), #journalDateTime {
   min-width: 0;
   height: 38px;
   border: 1.5px solid #d4dce8;
@@ -728,9 +730,9 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
   font-size: 13px;
 }
 .record-dialog textarea { padding: 10px 12px; min-height: 82px; resize: vertical; }
-.record-dialog :is(input, select, textarea, .close-btn):hover { border-color: #5b94e3; }
+.record-dialog :is(input, select, textarea, .close-btn):hover, #journalDateTime:hover { border-color: #5b94e3; }
 /* Native date controls already provide their own calendar indicator. */
-:is(.record-dialog, .filter-field) input.flatpickr-input[type="text"]:enabled {
+:is(.record-dialog, .filter-field, #journalEntryForm) input.flatpickr-input[type="text"]:enabled {
   padding-right: 34px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23566f94' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='3'/%3E%3Cpath d='M7 3v4m10-4v4M3 10h18'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
@@ -744,7 +746,7 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
 }
 #caseFieldError { color: var(--danger); font-size: 12px; }
 .record-dialog .grid-2:has(#caseFieldError) { align-items: start; }
-.record-dialog .clear-date-btn {
+:is(.record-dialog, #journalEntryForm) .clear-date-btn {
   position: absolute;
   top: 0;
   right: 0;

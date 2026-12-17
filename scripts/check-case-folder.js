@@ -52,12 +52,30 @@ async function checkFolder() {
   if (!$('#synopsis').readOnly) throw Error('Expected read-only preview');
   $('#viewJournal').click();
   const entry = $('#journalEntryForm').elements;
+  const picker = entry.dateTime._flatpickr;
+  for (const option of ['enableTime', 'time_24hr', 'dateFormat', 'allowInput']) {
+    if (picker.config[option] !== $('#datetime_received')._flatpickr.config[option]) throw Error('Picker mismatch: ' + option);
+  }
   for (const [date, incident, action] of [
     ['2026-01-01T10:00', 'Received referral for review.', 'Logged referral and assigned investigator.'],
     ['2026-01-02T09:30', 'Requested an update on the referral.', 'Reviewed case documents.']
   ]) {
     $('#addJournalEntry').click();
-    entry.dateTime.value = date;
+    if (!picker.selectedDates.length) throw Error('Missing default journal time');
+    entry.dateTime.click();
+    await wait('#journalEditor .flatpickr-calendar.open');
+    await new Promise(resolve => setTimeout(resolve, 350));
+    const day = $('#journalEditor .flatpickr-day.selected');
+    const rect = day.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    if (hit !== day) throw Error('Calendar obscured by ' + hit?.outerHTML.slice(0, 80) + ' at ' + JSON.stringify(rect));
+    const minute = $('#journalEditor .flatpickr-minute');
+    const timeRect = minute.getBoundingClientRect();
+    if (document.elementFromPoint(timeRect.x + 10, timeRect.y + 10) !== minute) throw Error('Time controls obscured');
+    $('#journalEntryForm .clear-date-btn').click();
+    if (entry.dateTime.value || picker.selectedDates.length || entry.dateTime.checkValidity()) throw Error('Clear date failed');
+    picker.setDate(date, true);
+    picker.close();
     entry.incident.value = incident;
     entry.action.value = action;
     entry.officer.value = 'A. Reyes';
@@ -92,6 +110,7 @@ async function checkFolder() {
   if (document.querySelectorAll('[data-section="1"] a').length !== 2) throw Error('Reports missing');
   $('#viewJournal').click();
   $('#journalRows button').click();
+  if (entry.dateTime.value !== '2026-01-02T09:30' || picker.selectedDates[0].getMinutes() !== 30) throw Error('Edit date mismatch');
   entry.incident.value = 'Discard this change';
   $('#cancelJournalEntry').click();
   $('#journalRows button').click();
@@ -124,6 +143,7 @@ async function checkFolder() {
 async function checkUnfiled() {
   const $ = selector => document.querySelector(selector);
   const data = new FormData();
+  data.append('synopsis', 'Original undated entry');
   const fields = { control_no: 'RFU4A-1700000000000', datetime_received: '2026-01-01T10:00', sender: 'Demo',
     subject: 'Legacy', nature_of_complaint: 'Sample', priority_level: 'REFERRED',
     status: 'On Going Investigation', investigator_in_charge: 'Demo' };
@@ -133,6 +153,12 @@ async function checkUnfiled() {
   await openRecord(record.id, 'view');
   if ($('#caseFolder select')) throw Error('Read-only move control');
   await openRecord(record.id, 'edit');
+  $('#viewJournal').click();
+  $('#journalRows button').click();
+  const date = $('#journalDateTime');
+  if (date.value || date.required || date._flatpickr.selectedDates.length) throw Error('Legacy entry gained a date');
+  $('#cancelJournalEntry').click();
+  $('#closeJournal').click();
   const move = $('[data-section=""] .folder-move');
   if (!move || move.options.length !== 38) throw Error('Missing unfiled destinations');
   move.value = 'F4c';
@@ -221,8 +247,11 @@ app.whenReady().then(async () => {
   await new Promise(resolve => setTimeout(resolve, 350));
   if (process.argv.includes('--preview')) fs.writeFileSync('dist/journal-preview.png', (await win.webContents.capturePage()).toPNG());
   if (process.argv.includes('--preview')) {
+    await win.webContents.executeJavaScript("document.querySelector('#journalRows button').click(); document.querySelector('#journalDateTime').click()");
+    await new Promise(resolve => setTimeout(resolve, 350));
+    fs.writeFileSync('dist/journal-picker.png', (await win.webContents.capturePage()).toPNG());
     await win.webContents.executeJavaScript(`
-      document.querySelector('#journalRows button').click();
+      document.querySelector('#journalDateTime')._flatpickr.close();
       document.querySelector('#journalEntryForm').elements.action.value = 'Forwarded the update for review.';
       document.querySelector('#applyJournalEntry').click();
     `);

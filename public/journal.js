@@ -18,6 +18,11 @@ function initJournal() {
   const editor = qs('journalEditor');
   const form = qs('journalEntryForm');
   const fields = form.elements;
+  const picker = dateInstances.journalDateTime;
+  editor.addEventListener('close', () => {
+    if (!editor.open) picker?.close();
+  });
+  editor.addEventListener('scroll', () => picker?.close());
   let rows;
   let editing;
 
@@ -29,6 +34,7 @@ function initJournal() {
     qs('journalEditorTitle').textContent = row ? 'Edit Entry' : 'Add Entry';
     qs('applyJournalEntry').textContent = row ? 'Apply Changes' : 'Add Entry';
     fields.dateTime.required = row?.dateTime !== '';
+    if (picker?.mobileInput) picker.mobileInput.required = fields.dateTime.required;
     if (row) {
       for (const [key, value] of Object.entries(row)) fields.namedItem(key).value = value;
     } else {
@@ -36,6 +42,7 @@ function initJournal() {
       now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
       fields.dateTime.value = now.toISOString().slice(0, 16);
     }
+    picker?.setDate(fields.dateTime.value, false);
     editor.showModal();
     fields.incident.focus();
   }

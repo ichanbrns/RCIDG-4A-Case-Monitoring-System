@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Case Monitoring System</title>
     <link rel="icon" type="image/x-icon" href="/cidg.ico" />
-    <link rel="stylesheet" href="/styles.css?v=20261217n" />
+    <link rel="stylesheet" href="/styles.css?v=20261217p" />
     <link rel="stylesheet" href="/vendor/flatpickr.min.css" />
   </head>
   <body>
@@ -398,8 +398,8 @@
     <dialog class="case-confirm" id="journalEditor" aria-labelledby="journalEditorTitle">
       <form id="journalEntryForm">
         <h3 id="journalEditorTitle">Add Entry</h3>
-        <label>Date/Time of Entry<input type="datetime-local" name="dateTime" required /></label>
-        <label>Incident/Instruction/Message etc.<textarea name="incident" required maxlength="16000" rows="4"></textarea></label>
+        <label>Date/Time of Entry<input id="journalDateTime" type="datetime-local" name="dateTime" placeholder="Select date and time" required /></label>
+        <label>Incident/Instruction/Message etc.<textarea name="incident" autofocus required maxlength="16000" rows="4"></textarea></label>
         <label>Action Taken<textarea name="action" maxlength="16000" rows="3"></textarea></label>
         <div class="grid-2">
           <label>Name of Action Officer<input name="officer" maxlength="250" /></label>
@@ -412,14 +412,14 @@
       </form>
     </dialog>
     <script src="/journal-data.js"></script>
-    <script src="/journal.js?v=20261217h"></script>
+    <script src="/journal.js?v=20261217p"></script>
     <script src="/folder-contents.js"></script>
     <script src="/case-folder.js?v=20261217n"></script>
     <script src="/case-history.js?v=20261217o"></script>
     <script src="/upload-policy.js?v=20261217f"></script>
     <script src="/uploads.js?v=20261217f"></script>
-    <script src="/app.js?v=20261217m"></script>
     <script src="/vendor/flatpickr.min.js"></script>
+    <script src="/app.js?v=20261217p"></script>
     <div id="toast" class="toast"></div>
     <div id="globalLoader" class="global-loader hidden">Loading...</div>
   </body>

@@ -392,12 +392,14 @@ function initDatePickers() {
     if (el) dateInstances[id] = flatpickr(el, dateOpts);
   });
 
-  // Datetime field
-  const dt = qs('datetime_received');
-  if (dt) dateInstances['datetime_received'] = flatpickr(dt, datetimeOpts);
+  dateInstances.datetime_received = flatpickr(qs('datetime_received'), datetimeOpts);
+  // A modal dialog makes calendars appended to the document body inaccessible.
+  dateInstances.journalDateTime = flatpickr(qs('journalDateTime'), {
+    ...datetimeOpts, appendTo: qs('journalEditor')
+  });
 
   // install small clear buttons to allow emptying dates
-  installClearButtons(['dateFrom', 'dateTo', 'target_date_sender', 'target_date', 'date_referred', 'datetime_received']);
+  installClearButtons(['dateFrom', 'dateTo', 'target_date_sender', 'target_date', 'date_referred', 'datetime_received', 'journalDateTime']);
 }
 
 function isOverdue(record) {

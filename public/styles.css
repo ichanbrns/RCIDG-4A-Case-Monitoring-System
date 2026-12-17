@@ -602,13 +602,7 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
 .case-confirm .form-actions { flex-wrap: wrap; }
 .case-confirm .btn { margin: 0; }
 .case-number { display: block; color: #204a80; margin-bottom: 4px; }
-#archiveFilter { display: flex; gap: 8px; align-items: center; margin: 16px 0; }
-#archiveFilter input { flex: 1; min-width: 0; max-width: 510px; }
-#archiveView .table-wrap { max-height: 48vh; overflow: auto; }
-#archiveView td { overflow-wrap: anywhere; }
-#archiveView td .btn { margin: 2px 0; padding: 8px 12px; }
-#restoreError { color: #a92525; }
-#restoreDetail, #historyTitle { overflow-wrap: anywhere; }
+#historyTitle { overflow-wrap: anywhere; }
 #historyDialog { width: min(840px, 92vw); max-height: 85vh; padding-top: 0; }
 #historyDialog .modal-header { position: sticky; top: 0; background: white; padding: 18px 0; z-index: 2; }
 #historyEntries article { margin: 10px 0 28px; }
@@ -818,7 +812,6 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
   opacity: 1;
 }
 .record-dialog #clearCaseBtn { margin-right: auto; flex: none; }
-.record-dialog #deleteCaseBtn { color: #a92525; border-color: #efbaba; }
 .record-dialog .form-actions :is(.primary, #updateCaseBtn) { color: white; background: linear-gradient(135deg, #1456a5, #2066c8); }
 @media (max-width: 600px) {
   .record-dialog .side-panel { --inset: 16px; max-height: 94dvh; }

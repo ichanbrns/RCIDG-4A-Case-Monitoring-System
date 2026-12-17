@@ -48,75 +48,7 @@ async function showCaseHistory() {
   qs('historyDialog').showModal();
 }
 
-let archiveRows = [];
-let archiveRequest = 0;
-async function loadArchive() {
-  const request = ++archiveRequest;
-  const rows = await api('/api/archived-cases?search=' + encodeURIComponent(qs('archiveSearch').value.trim()));
-  if (request !== archiveRequest) return;
-  archiveRows = rows;
-  qs('archiveCount').textContent = rows.length ? rows.length + ' archived case' + (rows.length === 1 ? '' : 's') : 'No archived cases found.';
-  qs('archiveBody').innerHTML = rows.map(row =>
-    '<tr><td>' + escapeHtml(row.control_no) + '</td><td>' + escapeHtml(row.subject) + '</td><td>' +
-    escapeHtml(row.investigator_in_charge) + '</td><td>' +
-    (row.archived_at ? new Date(row.archived_at).toLocaleString() : 'Date unavailable') +
-    '</td><td><button class="btn" data-view-case="' + row.id + '">View</button>' +
-    (hasPermission('cases:write') ? ' <button class="btn primary" data-restore="' + row.id + '">Restore</button>' : '') +
-    '</td></tr>'
-  ).join('');
-}
-
-function requestRestore(id) {
-  const row = archiveRows.find(item => String(item.id) === id);
-  if (!row || !hasPermission('cases:write')) return;
-  qs('restoreDetail').textContent = row.subject + ' will return to the active case list with its saved attachments.';
-  qs('restoreNumber').value = row.control_no;
-  qs('restoreError').textContent = '';
-  qs('restoreDialog').dataset.id = id;
-  qs('restoreDialog').showModal();
-}
-
 function bindCaseHistory() {
   const notify = error => showToast(error.message, 'error');
   qs('historyBtn').addEventListener('click', () => showCaseHistory().catch(notify));
-  document.querySelector('[data-view="archiveView"]').addEventListener('click', () => {
-    document.querySelectorAll('.view').forEach(view => view.classList.toggle('active', view.id === 'archiveView'));
-    setActiveMenu('archiveView');
-    loadArchive().catch(notify);
-  });
-  qs('archiveFilter').addEventListener('submit', event => {
-    event.preventDefault();
-    loadArchive().catch(notify);
-  });
-  qs('archiveFilter').addEventListener('reset', () => queueMicrotask(() => loadArchive().catch(notify)));
-  qs('archiveBody').addEventListener('click', event => {
-    const { viewCase, restore } = event.target.dataset;
-    if (viewCase) openRecord(viewCase, 'archived').catch(notify);
-    if (restore) requestRestore(restore);
-  });
-  qs('restoreBtn').addEventListener('click', () => requestRestore(qs('caseId').value));
-  qs('cancelRestore').addEventListener('click', () => qs('restoreDialog').close());
-  qs('restoreForm').addEventListener('submit', async event => {
-    event.preventDefault();
-    const dialog = qs('restoreDialog');
-    const number = qs('restoreNumber').value.trim();
-    if (!number) {
-      qs('restoreError').textContent = 'Enter a control number.';
-      return;
-    }
-    qs('confirmRestore').disabled = true;
-    try {
-      const row = await api('/api/cases/' + dialog.dataset.id + '/restore', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ control_no: number })
-      });
-      dialog.close();
-      if (!qs('casePanelOverlay').classList.contains('hidden')) closeCasePanel();
-      showToast('Restored ' + row.control_no + ' to active cases.');
-      Promise.all([loadArchive(), refreshCurrentView()]).catch(notify);
-    } catch (error) {
-      qs('restoreError').textContent = error.message;
-    } finally {
-      qs('confirmRestore').disabled = false;
-    }
-  });
 }

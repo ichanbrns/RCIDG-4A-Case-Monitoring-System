@@ -65,6 +65,12 @@ npm install
 
 The desktop app, batch launcher, local server, migrations and maintenance commands use the same per-Windows-user folder by default. No configuration is required. The example environment files are references only. Supply overrides through the operating system environment for **every** launch method. Use absolute paths.
 
+On Windows, **Start Case Monitoring.bat** opens the running desktop or local server in your browser if it already owns the storage folder. Keep that app running while using the browser. Both use the running server's version. To use the website from the project files, close the desktop app after uploads finish and run the batch file again. Keep the new console window open.
+
+Starting with 1.1.6, opening the desktop app while the local website is running also reuses the existing server. Keep the website console open in this mode. Uploads use browser storage and desktop backup controls are unavailable. For native file handling and desktop backup, finish uploads, close both and start the desktop app first.
+
+To check an installation from the project directory, set ELECTRON_RUN_AS_NODE=1 for the test process and run the installed executable with **scripts/check-installed.js**. It creates a temporary database and transfers a 3 GB file. Pass **--live** instead for a read-only comparison against the running local server. Clear ELECTRON_RUN_AS_NODE before normal desktop startup.
+
 ## 3) Run migrations
 
 ```bash
@@ -184,14 +190,13 @@ Current test coverage includes:
 
 ## Case records
 
-- Leave **Control No.** blank on a new case to generate a number. Manually entered numbers are trimmed and checked across active and archived records. SQLite compares ASCII letters without regard to case. Editing an existing case with a blank number keeps its current number.
-- Open a record and choose **Archive** to remove it from active lists, totals and exports. Open **Archived Cases** to search, inspect attachments or restore the record. Restoration preserves its ID, status and attachments. If older records share a number, no records are automatically renumbered. Supply a unique number when restoring a conflicting record.
-- Choose **History** on an active or archived case to see saved changes, including previous and new values, attachment names, timestamps and the editor. Field history starts with version 1.1.3. Earlier changes cannot be reconstructed. Earlier archive dates appear when recorded in the activity log.
+- Leave **Control No.** blank on a new case to generate a number. Manually entered numbers are trimmed and checked across all records. SQLite compares ASCII letters without regard to case. Editing an existing case with a blank number keeps its current number.
+- Choose **History** on a case to see saved changes, including previous and new values, attachment names, timestamps and the editor. Field history starts with version 1.1.3. Earlier changes cannot be reconstructed.
 - The existing case read and write permissions apply. Complete database backups include the history. To exercise the workflow using temporary data, run the Electron test script **scripts/check-case-history.js** with ELECTRON_RUN_AS_NODE unset.
 
 ## Attachment uploads
 
-Select up to 1 GB (1,024 MB or 1,073,741,824 bytes) of new files per save. The limit includes the exact boundary for one file or multiple files combined. Existing attachments do not count. The old 15 MB per-file and 20-file limits have been removed. The server still limits the JSON selection metadata to 2 MB.
+Select up to 3 GB (3,072 MB or 3,221,225,472 bytes) of new files per save. The limit includes the exact boundary for one file or multiple files combined. Existing attachments do not count. The old 15 MB per-file and 20-file limits have been removed. The server still limits the JSON selection metadata to 2 MB.
 
 After confirmation, the form minimizes and a progress panel shows the current file, percentage and remaining size. You can search, filter and view reports while the upload runs. Finish or cancel the current upload before opening another record, signing out or running a backup. Cancellation is unavailable during the final save.
 
@@ -204,7 +209,7 @@ Wait for **Progress saved** before closing. Starting with version 1.1.5, reopeni
 
 Run **node scripts/check-upload-resume.js** to test desktop restarts, recovery after forced shutdown and a disconnected source. Pass **--browser** to test browser storage across processes.
 
-To exercise real transfer sizes with temporary test data, run the Electron script **scripts/check-uploads.js** for one file or pass **--multi** for 32 files. Both tests write and verify a full 1 GB.
+To exercise real transfer sizes with temporary test data, run the Electron script **scripts/check-uploads.js** for one file or pass **--multi** for 32 files. Both tests write and verify a full 3 GB.
 
 ## Storage, backup and recovery
 
@@ -216,7 +221,7 @@ The default is **%APPDATA%\Case Monitoring System**. If only the old Electron de
 
 ### Desktop
 
-Sign in as Admin and select **Backup & restore** in the sidebar to see the active paths. Choose **Create backup** and select a destination outside data and uploads. Each completed folder contains database.db, uploads and manifest.json with SHA-256 checksums. Copy the entire folder. Accounts, archived cases, activity logs and all uploaded files are included. Unsaved drafts and unsaved file selections are excluded.
+Sign in as Admin and select **Backup & restore** in the sidebar to see the active paths. Choose **Create backup** and select a destination outside data and uploads. Each completed folder contains database.db, uploads and manifest.json with SHA-256 checksums. Copy the entire folder. Accounts, all case records, activity logs and all uploaded files are included. Unsaved drafts and unsaved file selections are excluded.
 
 Electron creates a daily snapshot at first startup each local day and checks hourly while open. Manual backups capture later changes. No automatic deletion occurs. Monitor free space and move older copies to protected storage. Backups are unencrypted. Keep a copy on a separate secured drive in case the computer fails.
 

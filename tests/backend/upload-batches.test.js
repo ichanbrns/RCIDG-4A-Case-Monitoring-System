@@ -46,8 +46,8 @@ test('confirmed uploads follow the same user across sign-ins and cancellation cl
   expect(await get('SELECT id FROM pending_uploads WHERE id=?', [id])).toBeUndefined();
 });
 
-test('inclusive 1 GiB for one or many files with no 20-file limit', async () => {
-  expect(batchBytes).toBe(1073741824);
+test('inclusive 3 GiB for one or many files with no 20-file limit', async () => {
+  expect(batchBytes).toBe(3221225472);
   const whole = [{ name: 'one.pdf', size: batchBytes }];
   const many = Array.from({ length: 32 }, (_, i) => ({ name: i + '.jpg', size: batchBytes / 32 }));
   for (const files of [whole, many]) {

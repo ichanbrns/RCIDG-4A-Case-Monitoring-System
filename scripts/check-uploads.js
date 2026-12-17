@@ -27,7 +27,7 @@ async function exercise(count) {
 
   const chunk = new Blob([new Uint8Array(4 * 1024 ** 2).fill(37)]);
   const selection = Array.from({ length: count }, (_, i) =>
-    new File(Array(256 / count).fill(chunk), 'large-' + i + '.pdf'));
+    new File(Array(768 / count).fill(chunk), 'large-' + i + '.pdf'));
   function choose(files) {
     const picker = find('#attachments');
     const data = new DataTransfer();
@@ -48,7 +48,8 @@ async function exercise(count) {
       droppedChunk = true;
       throw new TypeError('Simulated lost chunk response');
     }
-    if (url.endsWith('/0/12582912') && !responsive) {
+    // Check at 48 MiB so integer progress exceeds 0% even for 3 GiB.
+    if (url.endsWith('/0/50331648') && !responsive) {
       const percent = find('#transferProgress').value;
       responsive = !find('#transferPanel').hidden && find('#casePanelOverlay').classList.contains('hidden') &&
         (await send('/api/cases')).ok && find('#transferAmount').textContent.includes('remaining') && percent > 0 && percent < 100;
@@ -89,11 +90,11 @@ app.whenReady().then(async () => {
   const expected = Buffer.alloc(65536, 37);
   for (const attachment of attachments) {
     const saved = path.join(root, 'uploads', path.basename(attachment.path));
-    assert.equal(fs.statSync(saved).size, 1024 ** 3 / fileCount);
+    assert.equal(fs.statSync(saved).size, 3 * 1024 ** 3 / fileCount);
     for await (const bytes of fs.createReadStream(saved)) assert.ok(bytes.equals(expected.subarray(0, bytes.length)));
     fs.unlinkSync(saved);
   }
-  console.log(fileCount + ' file(s), 1 GiB Electron transfer, dashboard access, byte verification and both lost responses passed.');
+  console.log(fileCount + ' file(s), 3 GiB Electron transfer, dashboard access, byte verification and both lost responses passed.');
   app.exit(0);
 }).catch(error => {
   console.error(error);

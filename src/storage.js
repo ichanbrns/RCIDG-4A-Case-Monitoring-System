@@ -81,7 +81,10 @@ function acquireStorage({ restoring = false } = {}) {
         }
       }
     }
-    throw new Error('Case storage is in use. Close the desktop app or local server first. ' + lock);
+    const busy = new Error('Case storage is in use. Close the desktop app or local server first. ' + lock);
+    busy.code = 'CMS_STORAGE_BUSY';
+    busy.ownerPid = pid;
+    throw busy;
   }
   process.once('exit', () => {
     try { if (fs.readFileSync(lock, 'utf8') === owner) fs.unlinkSync(lock); } catch { /* stale lock checked on startup */ }

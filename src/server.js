@@ -180,8 +180,8 @@ const apiRateLimiter = createRateLimiter({
   keyGenerator: (req) => `api:${req.session?.user?.id || getClientIp(req)}`
 });
 
-function applyFilters(query, archived = false) {
-  const where = [archived ? 'archived = 1' : 'archived = 0'];
+function applyFilters(query) {
+  const where = ['archived = 0'];
   const params = [];
   if (query.search) {
     const s = `%${sanitizeText(query.search, 120)}%`;
@@ -434,29 +434,14 @@ app.get('/api/cases/summary', requirePermissions('cases:read'), async (req, res,
   }
 });
 
-app.get('/api/archived-cases', requirePermissions('cases:read'), async (req, res) => {
-  const { where, params } = applyFilters(req.query, true);
-  const rows = await all(`SELECT id, control_no, subject, investigator_in_charge, status, updated_at,
-    COALESCE(
-      (SELECT created_at FROM case_history WHERE case_id=referred_cases.id AND action='ARCHIVE'
-       ORDER BY id DESC LIMIT 1),
-      (SELECT created_at FROM activity_logs WHERE affected_record_id=CAST(referred_cases.id AS TEXT)
-       AND module='cases' AND action='CASE_DELETE' ORDER BY id DESC LIMIT 1)
-    ) AS archived_at
-    FROM referred_cases ${where} ORDER BY updated_at DESC, id DESC`, params);
-  res.json(rows);
+app.get('/api/cases/:id', requirePermissions('cases:read'), async (req, res) => {
+  const row = await get('SELECT * FROM referred_cases WHERE id=? AND archived=0', [req.params.id]);
+  if (!row) return apiError(res, 404, 'CASE_NOT_FOUND', 'Case not found.');
+  res.json({ ...row, attachments: parseAttachments(row.attachments_json) });
 });
 
-for (const [route, archived] of [['/api/cases/:id', 0], ['/api/archived-cases/:id', 1]]) {
-  app.get(route, requirePermissions('cases:read'), async (req, res) => {
-    const row = await get('SELECT * FROM referred_cases WHERE id=? AND archived=?', [req.params.id, archived]);
-    if (!row) return apiError(res, 404, 'CASE_NOT_FOUND', 'Case not found.');
-    res.json({ ...row, attachments: parseAttachments(row.attachments_json) });
-  });
-}
-
 app.get('/api/cases/:id/history', requirePermissions('cases:read'), async (req, res) => {
-  const row = await get('SELECT id FROM referred_cases WHERE id=?', [req.params.id]);
+  const row = await get('SELECT id FROM referred_cases WHERE id=? AND archived=0', [req.params.id]);
   if (!row) return apiError(res, 404, 'CASE_NOT_FOUND', 'Case not found.');
   const entries = await all('SELECT * FROM case_history WHERE case_id=? ORDER BY id DESC', [row.id]);
   res.json(entries.map(({ changes_json, ...entry }) => ({ ...entry, changes: JSON.parse(changes_json) })));
@@ -469,23 +454,21 @@ function caseAction(action) {
     let committed = false;
     try {
       const body = req.body || {};
-      if (req.uploadBytes > batchBytes) return apiError(res, 413, 'LIMIT_BATCH_SIZE', 'Choose up to 1 GB of new files per save.');
+      if (req.uploadBytes > batchBytes) return apiError(res, 413, 'LIMIT_BATCH_SIZE', 'Choose up to 3 GB of new files per save.');
       const payload = normalizeCasePayload(body);
       if (String(body.control_no || '').trim().length > 120) {
         return apiError(res, 400, 'CASE_VALIDATION', 'Control numbers must be at most 120 characters.');
       }
-      if (action === 'CREATE' || action === 'UPDATE') {
-        const error = validateCase(payload);
-        if (error) return apiError(res, 400, 'CASE_VALIDATION', error);
-        if (body.uploadBatch !== undefined) {
-          if (files.length) return apiError(res, 400, 'MIXED_UPLOAD', 'Use one upload method per save.');
-          batch = await batches.claim(req, action);
-          if (batch.result) {
-            committed = true;
-            return res.json(batch.result);
-          }
-          files = batch.files;
+      const error = validateCase(payload);
+      if (error) return apiError(res, 400, 'CASE_VALIDATION', error);
+      if (body.uploadBatch !== undefined) {
+        if (files.length) return apiError(res, 400, 'MIXED_UPLOAD', 'Use one upload method per save.');
+        batch = await batches.claim(req, action);
+        if (batch.result) {
+          committed = true;
+          return res.json(batch.result);
         }
+        files = batch.files;
       }
       const row = await saveCase({
         action, id: req.params.id, payload, files, username: req.session.user.username,
@@ -497,7 +480,6 @@ function caseAction(action) {
       });
       committed = true;
       if (batch) await batches.complete(batch, { id: row.id, control_no: row.control_no });
-      if (action === 'ARCHIVE') return res.json({ ok: true });
       return res.status(action === 'CREATE' ? 201 : 200).json({ ...row, attachments: parseAttachments(row.attachments_json) });
     } catch (error) {
       if (error.caseCode) return apiError(res, error.status, error.caseCode, error.message);
@@ -516,8 +498,6 @@ function caseAction(action) {
 const caseUpload = upload.array('attachments');
 app.post('/api/cases', requirePermissions('cases:write'), caseUpload, caseAction('CREATE'));
 app.put('/api/cases/:id', requirePermissions('cases:write'), caseUpload, caseAction('UPDATE'));
-app.delete('/api/cases/:id', requirePermissions('cases:write'), caseAction('ARCHIVE'));
-app.post('/api/cases/:id/restore', requirePermissions('cases:write'), caseAction('RESTORE'));
 
 app.get('/api/activity-logs', requirePermissions('audit:read'), async (req, res, next) => {
   try {
@@ -741,7 +721,7 @@ app.use((err, req, res, next) => {
   if (err.code === 'ENOSPC') return apiError(res, 507, 'NO_SPACE', 'Not enough disk space to save these files.');
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      return apiError(res, 413, err.code, 'Choose up to 1 GB of new files per save.');
+      return apiError(res, 413, err.code, 'Choose up to 3 GB of new files per save.');
     }
     return apiError(res, 400, err.code, err.message);
   }

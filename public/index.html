@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Case Monitoring System</title>
     <link rel="icon" type="image/x-icon" href="/cidg.ico" />
-    <link rel="stylesheet" href="/styles.css?v=20261217c" />
+    <link rel="stylesheet" href="/styles.css?v=20261217d" />
     <link rel="stylesheet" href="/vendor/flatpickr.min.css" />
   </head>
   <body>
@@ -21,7 +21,6 @@
 
         <nav class="menu">
           <button class="menu-item active" data-view="caseMonitoring"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Dashboard</button>
-          <button class="menu-item" data-view="archiveView"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg>Archived Cases</button>
           <button class="menu-item" data-view="activityLog" data-permission="audit:read"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg>Activity Log</button>
           <button class="menu-item" data-view="userManagement" data-permission="users:manage"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 3a4 4 0 0 1 0 8M18 15q4 1 4 6"/></svg>User Management</button>
           <button type="button" class="menu-item hidden" id="backupBtn"><svg aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/></svg>Backup &amp; restore</button>
@@ -162,23 +161,6 @@
           </div>
         </section>
 
-        <section class="card view" id="archiveView">
-          <h2>Archived Cases</h2>
-          <p class="hint">Archived records keep their attachments and stay out of dashboard totals and reports.</p>
-          <form id="archiveFilter">
-            <input type="search" id="archiveSearch" aria-label="Search archived cases" placeholder="Control number, subject, sender or investigator" maxlength="120" />
-            <button class="btn primary">Search</button>
-            <button type="reset" class="btn">Reset</button>
-          </form>
-          <p class="hint" id="archiveCount" role="status"></p>
-          <div class="table-wrap" tabindex="0">
-            <table class="activity-table">
-              <thead><tr><th>Control No.</th><th>Subject</th><th>Investigator</th><th>Archived</th><th>Actions</th></tr></thead>
-              <tbody id="archiveBody"></tbody>
-            </table>
-          </div>
-        </section>
-
         <section class="card view" id="activityLog">
           <h2>Activity Log</h2>
           <div class="table-wrap" tabindex="0">
@@ -300,8 +282,6 @@
             <button type="submit" class="btn primary" id="saveCaseBtn">Save</button>
             <button type="button" class="btn" id="updateCaseBtn">Update</button>
             <button type="button" class="btn hidden" id="historyBtn">History</button>
-            <button type="button" class="btn" id="deleteCaseBtn">Archive</button>
-            <button type="button" class="btn primary hidden" id="restoreBtn">Restore</button>
             <button type="button" class="btn" id="cancelCasePanelBtn">Cancel</button>
           </div>
         </form>
@@ -311,19 +291,6 @@
     <dialog class="case-confirm" id="historyDialog" aria-labelledby="historyTitle">
       <form method="dialog" class="modal-header"><h3 id="historyTitle">Case history</h3><button class="btn">Close</button></form>
       <div id="historyEntries"></div>
-    </dialog>
-    <dialog class="case-confirm" id="restoreDialog" aria-labelledby="restoreTitle">
-      <form id="restoreForm">
-        <h3 id="restoreTitle">Restore case?</h3>
-        <p id="restoreDetail"></p>
-        <label>Control No.<input id="restoreNumber" required maxlength="120" /></label>
-        <small>Keep the original number unless it conflicts with another case.</small>
-        <p id="restoreError" role="alert"></p>
-        <div class="form-actions">
-          <button type="button" class="btn" id="cancelRestore">Cancel</button>
-          <button class="btn primary" id="confirmRestore">Restore case</button>
-        </div>
-      </form>
     </dialog>
     <dialog class="case-confirm" id="logoutDialog" aria-labelledby="logoutTitle" aria-describedby="logoutMessage">
       <form method="dialog">
@@ -406,10 +373,10 @@
       </div>
     </div>
 
-    <script src="/case-history.js?v=20261217a"></script>
-    <script src="/upload-policy.js"></script>
-    <script src="/uploads.js?v=20261217c"></script>
-    <script src="/app.js?v=20261217c"></script>
+    <script src="/case-history.js?v=20261217d"></script>
+    <script src="/upload-policy.js?v=20261217e"></script>
+    <script src="/uploads.js?v=20261217d"></script>
+    <script src="/app.js?v=20261217e"></script>
     <script src="/vendor/flatpickr.min.js"></script>
     <div id="toast" class="toast"></div>
     <div id="globalLoader" class="global-loader hidden">Loading...</div>

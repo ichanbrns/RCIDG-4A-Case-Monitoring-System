@@ -20,19 +20,19 @@ function recordChanges(before, after) {
   return changes;
 }
 
-async function availableNumber(tx, requested, current, restoring) {
+async function availableNumber(tx, requested, current) {
   const number = requested || current?.control_no;
-  if (number && !restoring && number === current?.control_no) return number;
+  if (number && number === current?.control_no) return number;
   const base = number || 'RFU4A-' + Date.now();
   for (let suffix = 0; ; suffix++) {
     const candidate = suffix ? base + '-' + suffix : base;
     const match = await tx.get(
-      'SELECT archived FROM referred_cases WHERE upper(trim(control_no))=upper(trim(?)) AND id<>? LIMIT 1',
+      'SELECT 1 FROM referred_cases WHERE upper(trim(control_no))=upper(trim(?)) AND id<>? LIMIT 1',
       [candidate, current?.id || 0]
     );
     if (!match) return candidate;
     if (number) rejectCase(409, 'DUPLICATE_CONTROL_NO',
-      'Control number already belongs to ' + (match.archived ? 'an archived' : 'an active') + ' case. Choose another number.');
+      'Control number already in use. Choose another number.');
   }
 }
 
@@ -49,7 +49,7 @@ function attachments(current, keep, files) {
 // payload contains only fixed, server-defined keys from normalizeCasePayload.
 async function saveCase({ action, id, payload, keep, files, username, audit, pendingId, expectedVersion }) {
   return transaction(async tx => {
-    const current = action === 'CREATE' ? null : await tx.get('SELECT * FROM referred_cases WHERE id=?', [id]);
+    const current = action === 'CREATE' ? null : await tx.get('SELECT * FROM referred_cases WHERE id=? AND archived=0', [id]);
     if (action !== 'CREATE' && !current) rejectCase(404, 'CASE_NOT_FOUND', 'Case not found.');
     if (expectedVersion && current?.updated_at !== expectedVersion) {
       rejectCase(409, 'CASE_CHANGED', 'The case changed during the upload. Review the current record before saving.');
@@ -58,21 +58,11 @@ async function saveCase({ action, id, payload, keep, files, username, audit, pen
       const removed = await tx.run('DELETE FROM pending_uploads WHERE id=?', [pendingId]);
       if (!removed.changes) rejectCase(409, 'UPLOAD_CLOSED', 'This upload has already finished or been canceled.');
     }
-    const restoring = action === 'RESTORE';
-    if (current && Boolean(current.archived) !== restoring) {
-      rejectCase(409, 'CASE_STATE', restoring ? 'This case is already active.' : 'Restore the archived case before editing it.');
-    }
-    const changes = {};
-    if (action === 'ARCHIVE') {
-      changes.archived = 1;
-    } else {
-      if (restoring) changes.archived = 0;
-      else {
-        Object.assign(changes, payload);
-        changes.attachments_json = attachments(current, keep, files);
-      }
-      changes.control_no = await availableNumber(tx, payload.control_no, current, restoring);
-    }
+    const changes = {
+      ...payload,
+      attachments_json: attachments(current, keep, files),
+      control_no: await availableNumber(tx, payload.control_no, current)
+    };
     const timestamp = new Date().toISOString();
     if (current && !Object.keys(recordChanges(current, changes)).length) return current;
     changes.updated_at = timestamp;

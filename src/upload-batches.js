@@ -70,7 +70,7 @@ async function begin(req, res) {
     validateName(name);
     if (!Number.isSafeInteger(size) || size < 0) fail(400, 'INVALID_SIZE', 'Invalid file size.');
     total += size;
-    if (total > batchBytes) fail(413, 'LIMIT_BATCH_SIZE', 'Choose up to 1 GB of new files per save.');
+    if (total > batchBytes) fail(413, 'LIMIT_BATCH_SIZE', 'Choose up to 3 GB of new files per save.');
     const stored = filename(name);
     return { originalname: name, filename: stored, path: path.join(dir, stored), size, offset: 0 };
   });

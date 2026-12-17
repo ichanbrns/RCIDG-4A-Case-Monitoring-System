@@ -299,11 +299,6 @@ function confirmRecordChange(action) {
     ? 'Are you sure you want to apply these changes to the record?'
     : 'Are you sure you want to save this new record?';
   qs('confirmRecordBtn').textContent = updating ? 'Confirm update' : 'Confirm save';
-  if (action === 'archive') {
-    qs('confirmRecordTitle').textContent = 'Archive this case?';
-    qs('confirmRecordMessage').textContent = 'The saved record and attachments will move to Archived Cases. Unsaved edits will be discarded.';
-    qs('confirmRecordBtn').textContent = 'Archive case';
-  }
   if (action === 'clear') {
     qs('confirmRecordTitle').textContent = 'Clear form?';
     qs('confirmRecordMessage').textContent = 'Your entries and selected attachments will be removed.';
@@ -636,11 +631,9 @@ function resetForm() {
   }
   qs('caseId').value = '';
   qs('historyBtn').classList.add('hidden');
-  qs('restoreBtn').classList.add('hidden');
   qs('caseModalTitle').textContent = 'New Case Record';
   qs('saveCaseBtn').classList.remove('hidden');
   qs('updateCaseBtn').classList.add('hidden');
-  qs('deleteCaseBtn').classList.add('hidden');
   existingAttachments = [];
   pendingAttachments = [];
   qs('attachments').value = '';
@@ -659,7 +652,6 @@ function setReadonly(state) {
   });
   qs('saveCaseBtn').classList.toggle('hidden', state);
   qs('updateCaseBtn').classList.toggle('hidden', state || !qs('caseId').value);
-  qs('deleteCaseBtn').classList.add('hidden');
   qs('attachments').disabled = state;
   renderPendingAttachments();
   renderExistingAttachments();
@@ -739,7 +731,7 @@ function addSelectedFiles(files) {
     if (!isAllowedAttachment(file)) return 'Unsupported file type. Choose a supported document or image.';
     if (next.includes(file)) continue;
     total += file.size;
-    if (total > uploadPolicy.batchBytes) return 'The selected files exceed 1 GB (1,024 MB).';
+    if (total > uploadPolicy.batchBytes) return 'The selected files exceed 3 GB (3,072 MB).';
     next.push(file);
   }
   pendingAttachments = next;
@@ -749,7 +741,7 @@ function addSelectedFiles(files) {
 function renderPendingAttachments() {
   const total = pendingAttachments.reduce((bytes, file) => bytes + file.size, 0);
   qs('uploadSummary').hidden = formReadonly;
-  qs('uploadLimits').textContent = 'Up to 1 GB (1,024 MB) of new attachments per save.';
+  qs('uploadLimits').textContent = 'Up to 3 GB (3,072 MB) of new attachments per save.';
   qs('uploadUsage').textContent = pendingAttachments.length + ' selected · ' + uploadSize(total) +
     ' used · ' + uploadSize(uploadPolicy.batchBytes - total) + ' available';
   qs('uploadAdvice').textContent = total ? 'Uploads continue in the background after you confirm. Keep the app open.' : '';
@@ -780,14 +772,12 @@ function renderExistingAttachments() {
 }
 
 async function openRecord(id, mode) {
-  const archived = mode === 'archived';
-  const r = await api(`/api/${archived ? 'archived-cases' : 'cases'}/${id}`);
+  const r = await api(`/api/cases/${id}`);
   resetForm();
   qs('caseId').value = r.id;
   qs('control_no').value = r.control_no;
   qs('historyBtn').dataset.number = r.control_no;
   qs('historyBtn').classList.remove('hidden');
-  qs('restoreBtn').classList.toggle('hidden', !archived || !hasPermission('cases:write'));
 
   [
     'datetime_received', 'sender', 'subject', 'nature_of_complaint', 'priority_level', 'target_date_sender',
@@ -808,8 +798,8 @@ async function openRecord(id, mode) {
   renderExistingAttachments();
   showRemarksRequiredHint();
 
-  if (mode === 'view' || archived) {
-    qs('caseModalTitle').textContent = archived ? 'Archived case' : 'View Record';
+  if (mode === 'view') {
+    qs('caseModalTitle').textContent = 'View Record';
     setReadonly(true);
   } else {
     if (!hasPermission('cases:write')) {
@@ -821,7 +811,6 @@ async function openRecord(id, mode) {
     qs('caseModalTitle').textContent = 'Edit Record';
     qs('saveCaseBtn').classList.add('hidden');
     qs('updateCaseBtn').classList.remove('hidden');
-    qs('deleteCaseBtn').classList.remove('hidden');
   }
   openCasePanel();
 }
@@ -1035,26 +1024,6 @@ function bindEvents() {
     await submitCase(id);
   });
 
-  qs('deleteCaseBtn').addEventListener('click', async () => {
-    if (formReadonly) return;
-    const id = qs('caseId').value;
-    if (!id) return;
-    if (isSubmitting || !await confirmRecordChange('archive')) return;
-    try {
-      isSubmitting = true;
-      setLoading(true);
-      await api(`/api/cases/${id}`, { method: 'DELETE' });
-      closeCasePanel();
-      await refreshCurrentView();
-      if (hasPermission('audit:read')) await loadActivityLog();
-      showToast('Case moved to Archived Cases.');
-    } catch (err) {
-      showToast(err.message || 'Archive failed.', 'error');
-    } finally {
-      isSubmitting = false;
-      setLoading(false);
-    }
-  });
 
   qs('existingAttachments').addEventListener('click', (e) => {
     const idx = e.target.getAttribute('data-rm');

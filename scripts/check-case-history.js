@@ -38,21 +38,7 @@ async function exerciseRecords() {
   await waitFor('#historyDialog[open]');
   if (!find('#historyEntries').textContent.includes('Updated example')) throw Error('History missing edit');
   click('#historyDialog button');
-  click('#deleteCaseBtn');
-  await waitFor('#confirmRecord[open]');
-  click('#confirmRecordBtn');
-  await waitFor('#casePanelOverlay.hidden');
-  click('[data-view="archiveView"]');
-  await waitFor('[data-view-case]');
-  click('[data-view-case]');
-  await waitFor('#casePanelOverlay.open');
-  if (!find('#subject').disabled) throw Error('Archived case is editable');
-  click('#restoreBtn');
-  await waitFor('#restoreDialog[open]');
-  click('#confirmRestore');
-  await waitFor('#casePanelOverlay.hidden');
-  await waitFor('#casesBody tr:nth-child(2)');
-  if (find('[data-view-case]')) throw Error('Case still archived');
+  if (find('[data-view="archiveView"], #deleteCaseBtn, #restoreBtn')) throw Error('Unexpected archive controls');
 }
 
 app.whenReady().then(async () => {
@@ -72,7 +58,7 @@ app.whenReady().then(async () => {
   }
   await win.loadURL(base + '/index.html');
   await win.webContents.executeJavaScript('(' + exerciseRecords.toString() + ')()');
-  console.log('Desktop duplicate prevention, history, archive and restore passed.');
+  console.log('Desktop duplicate prevention, and history passed.');
   app.exit(0);
 }).catch(error => {
   console.error(error);

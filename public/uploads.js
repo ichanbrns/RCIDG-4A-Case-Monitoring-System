@@ -45,7 +45,7 @@ function initUploadControls() {
   });
   // The minimized form retains its file handles and edits until the save is acknowledged.
   document.addEventListener('click', event => {
-    if (!activeUpload || !event.target.closest('#newRecordBtn, #recoverDraftBtn, #casesBody, #archiveBody, #backupBtn, #logoutBtn')) return;
+    if (!activeUpload || !event.target.closest('#newRecordBtn, #recoverDraftBtn, #casesBody, #backupBtn, #logoutBtn')) return;
     event.preventDefault();
     event.stopPropagation();
     showToast('Finish or cancel the current upload first.', 'error');

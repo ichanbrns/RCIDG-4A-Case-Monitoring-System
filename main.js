@@ -55,24 +55,18 @@ async function createMainWindow() {
   process.env.APPDATA ||= app.getPath('appData');
   process.env.SESSION_SECRET ||= require('node:crypto').randomBytes(32).toString('hex');
   logger = require('./src/logger');
-  const serverModule = require(path.join(__dirname, 'server.js'));
-  const { startServer } = serverModule;
-  if (typeof startServer !== 'function') {
-    throw new Error('startServer is not a function');
+  let serverModule, server, origin;
+  try {
+    serverModule = require('./server');
+    server = await serverModule.startServer(0, '127.0.0.1');
+    origin = 'http://127.0.0.1:' + server.address().port;
+    closeServerOnQuit(server);
+  } catch (error) {
+    if (error.code !== 'CMS_STORAGE_BUSY') throw error;
+    const login = await require('./src/local-server').existingLogin(error.ownerPid);
+    if (!login) throw error;
+    origin = new URL(login).origin;
   }
-  const server = await startServer(0, '127.0.0.1');
-  // Let a write already in flight finish its checkpoint before closing SQLite.
-  app.once('will-quit', event => {
-    event.preventDefault();
-    server.close();
-    const timeout = setTimeout(() => app.quit(), 5000);
-    require('./src/upload-batches').drain().then(() => {
-      require('./src/db').db.close(() => {
-        clearTimeout(timeout);
-        setImmediate(() => app.quit());
-      });
-    });
-  });
 
   mainWindow = new BrowserWindow({
     icon: path.join(__dirname, 'public', 'cidg.ico'),
@@ -82,13 +76,13 @@ async function createMainWindow() {
     minHeight: 700,
     webPreferences: {
       nodeIntegration: false,
-      contextIsolation: true
-      ,preload: path.join(__dirname, 'preload.js')
+      contextIsolation: true,
+      // Only the embedded server can redeem native file tickets.
+      preload: server ? path.join(__dirname, 'preload.js') : undefined
     }
   });
 
-  const origin = 'http://127.0.0.1:' + server.address().port;
-  require('./src/upload-sources').registerSources(mainWindow, origin, require('electron').ipcMain);
+  if (server) require('./src/upload-sources').registerSources(mainWindow, origin, require('electron').ipcMain);
   mainWindow.webContents.on('will-prevent-unload', event => {
     const choice = dialog.showMessageBoxSync(mainWindow, {
       type: 'warning', message: 'An attachment upload is still in progress.',
@@ -97,7 +91,7 @@ async function createMainWindow() {
     });
     if (choice === 1) event.preventDefault();
   });
-  await require('./src/desktop-backup').setupDesktopBackup(mainWindow, serverModule);
+  if (server) await require('./src/desktop-backup').setupDesktopBackup(mainWindow, serverModule);
   await mainWindow.loadURL(origin + '/login.html');
 
   if (!app.isPackaged || !require('node:fs').existsSync(path.join(process.resourcesPath, 'app-update.yml'))) return;
@@ -119,6 +113,21 @@ async function createMainWindow() {
   } catch (err) {
     logger.error('Auto-update invocation failed', { error: String(err?.message || err) });
   }
+}
+
+function closeServerOnQuit(server) {
+  // Let a write already in flight finish its checkpoint before closing SQLite.
+  app.once('will-quit', event => {
+    event.preventDefault();
+    server.close();
+    const timeout = setTimeout(() => app.quit(), 5000);
+    require('./src/upload-batches').drain().then(() => {
+      require('./src/db').db.close(() => {
+        clearTimeout(timeout);
+        setImmediate(() => app.quit());
+      });
+    });
+  });
 }
 
 if (!app.requestSingleInstanceLock()) {

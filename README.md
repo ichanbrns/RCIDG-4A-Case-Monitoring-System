@@ -190,7 +190,8 @@ Current test coverage includes:
 
 ## Case records
 
-- Leave **Control No.** blank on a new case to generate a number. Manually entered numbers are trimmed and checked across all records. SQLite compares ASCII letters without regard to case. Editing an existing case with a blank number keeps its current number.
+- Leave **Control No.** blank on a new case to generate a number such as `RCIDG4A-2026-00001`. The year follows Philippine time when the case is saved. Each January 1 starts a new sequence at `00001`. The next number follows the highest automatic sequence or matching existing number for that year, including manual and archived records. After `99999`, enter a unique number manually.
+- Leaving the field blank during an edit keeps the current number. Manually entered numbers are trimmed and checked across all records without regard to ASCII letter case.
 - Choose **History** on a case to see saved changes, including previous and new values, attachment names, timestamps and the editor. Field history starts with version 1.1.3. Earlier changes cannot be reconstructed.
 - The existing case read and write permissions apply. Complete database backups include the history. To exercise the workflow using temporary data, run the Electron test script **scripts/check-case-history.js** with ELECTRON_RUN_AS_NODE unset.
 

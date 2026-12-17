@@ -124,6 +124,12 @@ const migrations = [
   {
     name: '005_investigation_journal',
     up: () => ensureColumn('referred_cases', 'journal_json', 'journal_json TEXT')
+  },
+  {
+    name: '006_annual_control_numbers',
+    up: () => run(`CREATE TABLE IF NOT EXISTS control_sequences (
+      year INTEGER PRIMARY KEY, last_number INTEGER NOT NULL
+    )`)
   }
 ];
 

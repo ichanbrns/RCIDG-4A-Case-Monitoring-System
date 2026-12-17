@@ -106,7 +106,38 @@ test('duplicate edits fail and concurrent creates cannot reserve the same number
   await staff.put('/api/cases/' + id).send({ ...data, control_no: 'reserved' }).expect(409);
   await expect(run("UPDATE referred_cases SET control_no=' RESERVED ' WHERE id=?", [id])).rejects.toThrow(/UNIQUE/);
   const generated = await staff.post('/api/cases').send({ ...data, control_no: '' }).expect(201);
-  expect(generated.body.control_no).toMatch(/^RFU4A-/);
+  expect(generated.body.control_no).toMatch(/^RCIDG4A-\d{4}-00001$/);
+});
+
+test('blank edits preserve legacy numbers', async () => {
+  const legacy = 'RFU4A-1700000000000';
+  const { body } = await staff.post('/api/cases').send({ ...data, control_no: legacy }).expect(201);
+  const edited = await staff.put('/api/cases/' + body.id).send({ ...data, control_no: '', subject: 'Edited' }).expect(200);
+  expect(edited.body.control_no).toBe(legacy);
+});
+
+test('annual numbers reset at Manila midnight and survive concurrent saves, edits and rollbacks', async () => {
+  const { saveCase } = require('../../src/case-records');
+  const save = (control_no = '', id, audit = async () => {}) => saveCase({
+    action: id ? 'UPDATE' : 'CREATE', id, payload: { ...data, control_no }, files: [], username: 'test', audit
+  });
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2040-12-31T15:59:59Z'));
+  try {
+    const existing = await save('rcidg4a-2040-00009');
+    await run('UPDATE referred_cases SET archived=1 WHERE id=?', [existing.id]);
+    expect((await save()).control_no).toBe('RCIDG4A-2040-00010');
+    clock.mockReturnValue(Date.parse('2040-12-31T16:00:00Z'));
+    const first = await save();
+    expect(first.control_no).toBe('RCIDG4A-2041-00001');
+    await save('Manual-2041', first.id);
+    await expect(save('', undefined, async () => { throw Error('Audit failure'); })).rejects.toThrow('Audit failure');
+    const concurrent = await Promise.all([save(), save()]);
+    expect(concurrent.map(row => row.control_no).sort()).toEqual(['RCIDG4A-2041-00002', 'RCIDG4A-2041-00003']);
+    await save('RCIDG4A-2041-99999');
+    await expect(save()).rejects.toMatchObject({ caseCode: 'CONTROL_SEQUENCE_EXHAUSTED' });
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 test('history insert failures roll back edits', async () => {

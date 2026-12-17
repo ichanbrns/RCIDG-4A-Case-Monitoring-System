@@ -22,20 +22,39 @@ function recordChanges(before, after) {
   return changes;
 }
 
-async function availableNumber(tx, requested, current) {
-  const number = requested || current?.control_no;
-  if (number && number === current?.control_no) return number;
-  const base = number || 'RFU4A-' + Date.now();
-  for (let suffix = 0; ; suffix++) {
-    const candidate = suffix ? base + '-' + suffix : base;
+const controlYear = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', year: 'numeric' });
+
+async function availableNumber(tx, requested, current, savedAt) {
+  if (current && (!requested || requested === current.control_no?.trim())) return current.control_no;
+  if (requested) {
     const match = await tx.get(
       'SELECT 1 FROM referred_cases WHERE upper(trim(control_no))=upper(trim(?)) AND id<>? LIMIT 1',
-      [candidate, current?.id || 0]
+      [requested, current?.id || 0]
     );
-    if (!match) return candidate;
-    if (number) rejectCase(409, 'DUPLICATE_CONTROL_NO',
-      'Control number already in use. Choose another number.');
+    if (match) rejectCase(409, 'DUPLICATE_CONTROL_NO', 'Control number already in use. Choose another number.');
+    return requested;
   }
+
+  return nextControlNumber(tx, savedAt);
+}
+
+async function nextControlNumber(tx, savedAt) {
+  // BEGIN IMMEDIATE serializes allocation with the case insert. Keep the counter
+  // even if a generated number is later edited, and honor imported numbers too.
+  const year = controlYear.format(savedAt);
+  const prefix = 'RCIDG4A-' + year + '-';
+  const counter = await tx.get('SELECT last_number FROM control_sequences WHERE year=?', [year]);
+  const highest = await tx.get(
+    `SELECT upper(trim(control_no)) AS number FROM referred_cases
+     WHERE upper(trim(control_no)) GLOB ? ORDER BY upper(trim(control_no)) DESC LIMIT 1`,
+    [prefix + '[0-9]'.repeat(5)]
+  );
+  const next = Math.max(counter?.last_number ?? 0, highest ? Number(highest.number.slice(-5)) : 0) + 1;
+  if (next > 99999) rejectCase(409, 'CONTROL_SEQUENCE_EXHAUSTED',
+    'No automatic numbers remain for ' + year + '. Enter a unique control number manually.');
+  await tx.run(`INSERT INTO control_sequences(year, last_number) VALUES (?, ?)
+    ON CONFLICT(year) DO UPDATE SET last_number=excluded.last_number`, [year, next]);
+  return prefix + String(next).padStart(5, '0');
 }
 
 function journalFields(current, raw) {
@@ -99,13 +118,14 @@ async function saveCase({ action, id, payload, journal, keep, files, username, a
       const removed = await tx.run('DELETE FROM pending_uploads WHERE id=?', [pendingId]);
       if (!removed.changes) rejectCase(409, 'UPLOAD_CLOSED', 'This upload has already finished or been canceled.');
     }
+    const savedAt = new Date(Date.now());
     const changes = {
       ...payload,
       ...journalFields(current, journal),
       attachments_json: attachments(current, keep, files),
-      control_no: await availableNumber(tx, payload.control_no, current)
+      control_no: await availableNumber(tx, payload.control_no, current, savedAt)
     };
-    const timestamp = new Date().toISOString();
+    const timestamp = savedAt.toISOString();
     if (current && (!changes.journal_json || changes.journal_json === current.journal_json) &&
         !Object.keys(recordChanges(current, changes)).length) return current;
     changes.updated_at = timestamp;
@@ -129,4 +149,4 @@ async function saveCase({ action, id, payload, journal, keep, files, username, a
   });
 }
 
-module.exports = { saveCase };
+module.exports = { saveCase, nextControlNumber };

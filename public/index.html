@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Case Monitoring System</title>
     <link rel="icon" type="image/x-icon" href="/cidg.ico" />
-    <link rel="stylesheet" href="/styles.css?v=20261217l" />
+    <link rel="stylesheet" href="/styles.css?v=20261217m" />
     <link rel="stylesheet" href="/vendor/flatpickr.min.css" />
   </head>
   <body>
@@ -33,7 +33,7 @@
           <div>
             <h1>Dashboard</h1>
             <p id="welcomeText"></p>
-            <p id="roleHint" class="hint"></p>
+            <p id="roleHint" hidden></p>
           </div>
         </header>
 
@@ -46,88 +46,84 @@
 
         <section class="card view active" id="caseMonitoring">
           <div class="case-controls">
-          <div class="filter-bar" role="group" aria-label="Case filters">
-            <div class="filter-field">
-              <label for="search">Search</label>
-              <input type="text" id="search" placeholder="Search records..." />
+            <div class="toolbar">
+              <div class="case-search">
+                <input type="search" id="search" aria-label="Search records" placeholder="Search records..." />
+                <button type="button" class="btn" id="toggleFilters" aria-controls="caseFilters" aria-expanded="false">Filters</button>
+              </div>
+              <div>
+                <button type="button" class="btn primary" id="newRecordBtn" data-permission="cases:write">+ New Record</button>
+                <button type="button" class="btn hidden" id="recoverDraftBtn">Recover last draft</button>
+                <button type="button" class="btn" id="refreshBtn">Refresh</button>
+                <button type="button" class="btn" id="clearViewBtn">Clear View</button>
+                <button type="button" class="btn" id="resetFiltersBtn">Reset Filters</button>
+              </div>
+              <div data-permission="reports:generate">
+                <button type="button" class="btn" id="exportPdfBtn">Export PDF</button>
+                <button type="button" class="btn" id="exportCsvBtn">Export CSV</button>
+                <button type="button" class="btn" id="exportXlsxBtn">Export Excel</button>
+              </div>
             </div>
-            <div class="filter-field">
-              <label for="priorityFilter">Case type</label>
-              <select id="priorityFilter"></select>
-            </div>
-            <div class="filter-field">
-              <label for="statusFilter">Status</label>
-              <select id="statusFilter"></select>
-            </div>
-            <div class="filter-field">
-              <label for="senderFilter">Sender</label>
-              <input type="text" id="senderFilter" placeholder="Enter sender" />
-            </div>
-            <div class="filter-field">
-              <label for="investigatorFilter">Investigator</label>
-              <input type="text" id="investigatorFilter" placeholder="Investigator" />
-            </div>
-            <div class="filter-field">
-              <label for="monthFilter">Month</label>
-              <select id="monthFilter"></select>
-            </div>
-            <div class="filter-field">
-              <label for="yearFilter">Year</label>
-              <select id="yearFilter"></select>
-            </div>
-            <div class="filter-field">
-              <label for="dateFrom">From date</label>
-              <input type="date" placeholder="Select date" id="dateFrom" />
-            </div>
-            <div class="filter-field">
-              <label for="dateTo">To date</label>
-              <input type="date" placeholder="Select date" id="dateTo" />
-            </div>
-            <div class="filter-field">
-              <label for="sortField">Sort by</label>
-              <select id="sortField"></select>
-            </div>
-            <div class="filter-field">
-              <label for="sortDirection">Order</label>
-              <select id="sortDirection"></select>
-            </div>
-          </div>
 
-          <div class="toolbar">
-            <div>
-              <button type="button" class="btn primary" id="newRecordBtn" data-permission="cases:write">+ New Record</button>
-              <button type="button" class="btn hidden" id="recoverDraftBtn">Recover last draft</button>
-              <button type="button" class="btn" id="refreshBtn">Refresh</button>
-              <button type="button" class="btn" id="clearViewBtn">Clear View</button>
-              <button type="button" class="btn" id="resetFiltersBtn">Reset Filters</button>
+            <div class="filter-bar" id="caseFilters" role="group" aria-label="Case filters" hidden>
+              <div class="filter-field">
+                <label for="priorityFilter">Case type</label>
+                <select id="priorityFilter"></select>
+              </div>
+              <div class="filter-field">
+                <label for="statusFilter">Status</label>
+                <select id="statusFilter"></select>
+              </div>
+              <div class="filter-field">
+                <label for="senderFilter">Sender</label>
+                <input type="text" id="senderFilter" placeholder="Enter sender" />
+              </div>
+              <div class="filter-field">
+                <label for="investigatorFilter">Investigator</label>
+                <input type="text" id="investigatorFilter" placeholder="Investigator" />
+              </div>
+              <div class="filter-field">
+                <label for="monthFilter">Month</label>
+                <select id="monthFilter"></select>
+              </div>
+              <div class="filter-field">
+                <label for="yearFilter">Year</label>
+                <select id="yearFilter"></select>
+              </div>
+              <div class="filter-field">
+                <label for="dateFrom">From date</label>
+                <input type="date" placeholder="Select date" id="dateFrom" />
+              </div>
+              <div class="filter-field">
+                <label for="dateTo">To date</label>
+                <input type="date" placeholder="Select date" id="dateTo" />
+              </div>
+              <div class="filter-field">
+                <label for="sortField">Sort by</label>
+                <select id="sortField"></select>
+              </div>
+              <div class="filter-field">
+                <label for="sortDirection">Order</label>
+                <select id="sortDirection"></select>
+              </div>
             </div>
-            <div data-permission="reports:generate">
-              <button type="button" class="btn" id="exportPdfBtn">Export PDF</button>
-              <button type="button" class="btn" id="exportCsvBtn">Export CSV</button>
-              <button type="button" class="btn" id="exportXlsxBtn">Export Excel</button>
-            </div>
-          </div>
 
-          <div class="hint" id="navigationHint">
-            Tip: Click a row to open it. Users with write access can edit/update records from the side panel.
-          </div>
-
-          <div class="record-meta pagination-meta">
-            <span id="recordCount">0 records</span>
-            <div class="pagination-controls">
-              <label>Rows
-                <select id="pageSize">
-                  <option value="10">10</option>
-                  <option value="25" selected>25</option>
-                  <option value="50">50</option>
-                  <option value="100">100</option>
-                </select>
-              </label>
-              <button type="button" class="btn" id="prevPageBtn">Prev</button>
-              <span id="pageInfo">Page 1 / 1</span>
-              <button type="button" class="btn" id="nextPageBtn">Next</button>
+            <div class="record-meta pagination-meta">
+              <span id="recordCount">0 records</span>
+              <div class="pagination-controls">
+                <label>Rows
+                  <select id="pageSize">
+                    <option value="10">10</option>
+                    <option value="25" selected>25</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                  </select>
+                </label>
+                <button type="button" class="btn" id="prevPageBtn">Prev</button>
+                <span id="pageInfo">Page 1 / 1</span>
+                <button type="button" class="btn" id="nextPageBtn">Next</button>
+              </div>
             </div>
-          </div>
 
           </div>
           <div class="table-wrap" role="region" aria-label="Case records" tabindex="0">
@@ -422,7 +418,7 @@
     <script src="/case-history.js?v=20261217f"></script>
     <script src="/upload-policy.js?v=20261217f"></script>
     <script src="/uploads.js?v=20261217f"></script>
-    <script src="/app.js?v=20261217l"></script>
+    <script src="/app.js?v=20261217m"></script>
     <script src="/vendor/flatpickr.min.js"></script>
     <div id="toast" class="toast"></div>
     <div id="globalLoader" class="global-loader hidden">Loading...</div>

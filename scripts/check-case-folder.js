@@ -148,6 +148,17 @@ function checkTableScroll() {
   const table = document.querySelector('.dashboard-table');
   const wrap = table.parentElement;
   const controls = document.querySelector('.case-controls');
+  const toggle = document.querySelector('#toggleFilters');
+  const filters = document.querySelector('#caseFilters');
+  const available = wrap.clientHeight;
+  if (filters.offsetHeight || document.querySelector('#roleHint').offsetHeight) throw Error('Dashboard should start compact');
+  toggle.click();
+  if (!filters.offsetHeight || (innerWidth >= 1024 && wrap.clientHeight >= available)) throw Error('Filter panel did not expand');
+  const sender = document.querySelector('#senderFilter');
+  sender.value = 'Demo';
+  toggle.click();
+  if (sender.value !== 'Demo' || filters.offsetHeight || wrap.clientHeight !== available) throw Error('Filter collapse failed');
+  sender.value = '';
   const row = table.tBodies[0].rows[0];
   const top = table.querySelector('th').getBoundingClientRect().top;
   for (let i = 0; i < 30; i++) row.parentElement.append(row.cloneNode(true));
@@ -203,6 +214,10 @@ app.whenReady().then(async () => {
     win.setSize(width, height);
     await new Promise(resolve => setTimeout(resolve, 300));
     console.log('Table scroll', await win.webContents.executeJavaScript('(' + checkTableScroll.toString() + ')()'));
+    if (width === 1280 && process.argv.includes('--preview')) {
+      await new Promise(resolve => setTimeout(resolve, 300));
+      fs.writeFileSync('dist/dashboard-preview.png', (await win.webContents.capturePage()).toPNG());
+    }
   }
   console.log('Journal preview, add, cancel, edit, reopen, draft recovery and read-only view passed.');
   console.log('All 37 fields, multi-file add, search, attachment controls, edit and reopen passed.');

@@ -104,19 +104,8 @@ function applyFrontendPermissions() {
     }
   });
 
-  const roleHint = qs('roleHint');
-  if (roleHint && currentUser) {
-    roleHint.textContent = canWrite
-      ? 'You have edit access. Click any row to edit and update records.'
-      : 'You are in read-only mode. Contact an Admin for edit access.';
-  }
-
-  const navHint = qs('navigationHint');
-  if (navHint) {
-    navHint.textContent = canWrite
-      ? 'Tip: Click a row to edit. Use Update after confirming required fields.'
-      : 'Tip: Click a row to view details. Your current role cannot edit records.';
-  }
+  qs('roleHint').hidden = canWrite;
+  qs('roleHint').textContent = canWrite ? '' : 'Read-only access';
 }
 
 function escapeHtml(value) {
@@ -554,6 +543,9 @@ function applySortPaginationAndRender() {
   const sortField = qs('sortField').value || 'updated_at';
   const sortDirection = qs('sortDirection').value || 'desc';
 
+  const filterCount = Object.keys(getFilters()).filter(key => key !== 'search').length;
+  qs('toggleFilters').textContent = filterCount ? 'Filters (' + filterCount + ')' : 'Filters';
+
   filteredRecords = [...allRecords].sort((a, b) => {
     const va = normalizeForSort(a[sortField]);
     const vb = normalizeForSort(b[sortField]);
@@ -897,6 +889,12 @@ function bindEvents() {
     } finally {
       qs('refreshBtn').disabled = false;
     }
+  });
+
+  qs('toggleFilters').addEventListener('click', () => {
+    const panel = qs('caseFilters');
+    panel.hidden = !panel.hidden;
+    qs('toggleFilters').setAttribute('aria-expanded', String(!panel.hidden));
   });
 
   qs('resetFiltersBtn').addEventListener('click', async (e) => {

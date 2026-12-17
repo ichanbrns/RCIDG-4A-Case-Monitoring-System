@@ -206,7 +206,8 @@ function readDraft() {
 function beginDraft() {
   draftBaseline = formReadonly ? null : {
     fields: Object.fromEntries(draftFields().map(field => [field.id, field.value])),
-    paths: existingAttachments.map(file => file.path)
+    paths: existingAttachments.map(file => file.path),
+    sections: new Map(existingAttachments.map(file => [file.path, file.section]))
   };
 }
 
@@ -218,14 +219,15 @@ function storeDraft() {
     .filter(field => field.value !== draftBaseline.fields[field.id])
     .map(field => [field.id, field.value]));
   const removed = draftBaseline.paths.filter(path => !existingAttachments.some(file => file.path === path));
+  const moved = existingAttachments.filter(file => file.section !== draftBaseline.sections.get(file.path)).map(file => [file.path, file.section]);
   const files = pendingAttachments.length || filesToReselect;
-  if (!Object.keys(changes).length && !removed.length && !files) {
+  if (!Object.keys(changes).length && !removed.length && !moved.length && !files) {
     if (recoveringDraft) clearDraft();
     return;
   }
   try {
     sessionStorage.setItem(draftKey, JSON.stringify({
-      user: currentUser.id, id: qs('caseId').value, changes, removed, files
+      user: currentUser.id, id: qs('caseId').value, changes, removed, moved, files
     }));
   } catch { /* Keep the form usable when browser storage is disabled. */ }
 }
@@ -269,7 +271,11 @@ async function recoverDraft() {
       field.value = value;
     }
     existingAttachments = existingAttachments.filter(file => !draft.removed.includes(file.path));
-    renderExistingAttachments();
+    const moved = new Map(draft.moved || []);
+    for (const file of existingAttachments) {
+      if (folderContents.sections.has(moved.get(file.path))) file.section = moved.get(file.path);
+    }
+    renderCaseFolder();
     showRemarksRequiredHint();
     filesToReselect = draft.files;
     if (filesToReselect) {
@@ -286,7 +292,7 @@ async function recoverDraft() {
 
 
 function caseFormState() {
-  const fields = qs('caseForm').querySelectorAll('input:not([type="file"]), select, textarea');
+  const fields = qs('caseForm').querySelectorAll('input:not([type="file"]):not([type="search"]), select[id], textarea');
   return JSON.stringify([Array.from(fields, field => field.value), existingAttachments]);
 }
 
@@ -320,7 +326,9 @@ function requestCaseClose() {
   closeCasePanel();
 }
 
+let caseCloseTimer;
 function openCasePanel() {
+  clearTimeout(caseCloseTimer);
   qs('clearCaseBtn').classList.toggle('hidden', formReadonly || !!qs('caseId').value);
   beginDraft();
   initialCaseState = caseFormState();
@@ -337,7 +345,7 @@ function closeCasePanel() {
   recoveringDraft = false;
   const panel = qs('casePanelOverlay');
   panel.classList.remove('open');
-  setTimeout(() => panel.classList.add('hidden'), 220);
+  caseCloseTimer = setTimeout(() => panel.classList.add('hidden'), 220);
   hideFormMessage();
 }
 
@@ -432,10 +440,10 @@ function renderCompactText(text) {
 function renderAttachmentsCell(attachments = [], compact = true) {
   if (!attachments.length) return '-';
   if (compact) {
-    const names = attachments.map((a) => a.name).join('; ');
+    const names = attachments.map(folderContents.describe).join('; ');
     return `<span class="cell-ellipsis" title="${escapeHtml(names)}">${escapeHtml(names)}</span>`;
   }
-  return attachments.map((a) => `<a href="${a.path}" target="_blank" rel="noopener">${escapeHtml(a.name)}</a>`).join('<br/>');
+  return attachments.map((a) => `<a href="${a.path}" target="_blank" rel="noopener">${escapeHtml(folderContents.describe(a))}</a>`).join('<br/>');
 }
 
 function renderCasesTable(records = []) {
@@ -626,6 +634,7 @@ function resetForm() {
   qs('draftFileNotice').hidden = true;
   clearCaseFieldError();
   qs('caseForm').reset();
+  resetFolderFilter();
   for (const id of ['datetime_received', 'target_date_sender', 'target_date', 'date_referred']) {
     dateInstances[id]?.clear(false);
   }
@@ -637,8 +646,6 @@ function resetForm() {
   existingAttachments = [];
   pendingAttachments = [];
   qs('attachments').value = '';
-  renderPendingAttachments();
-  renderExistingAttachments();
   setReadonly(false);
   hideFormMessage();
 }
@@ -646,15 +653,14 @@ function resetForm() {
 function setReadonly(state) {
   formReadonly = state;
   document.querySelectorAll('#caseForm input, #caseForm select, #caseForm textarea').forEach((el) => {
-    if (el.id === 'caseId') return;
+    if (el.id === 'caseId' || el.type === 'search') return;
     if (state) el.setAttribute('disabled', 'disabled');
     else el.removeAttribute('disabled');
   });
   qs('saveCaseBtn').classList.toggle('hidden', state);
   qs('updateCaseBtn').classList.toggle('hidden', state || !qs('caseId').value);
   qs('attachments').disabled = state;
-  renderPendingAttachments();
-  renderExistingAttachments();
+  renderCaseFolder();
 }
 
 function clearCaseFieldError() {
@@ -738,39 +744,6 @@ function addSelectedFiles(files) {
   return '';
 }
 
-function renderPendingAttachments() {
-  const total = pendingAttachments.reduce((bytes, file) => bytes + file.size, 0);
-  qs('uploadSummary').hidden = formReadonly;
-  qs('uploadLimits').textContent = 'Up to 3 GB (3,072 MB) of new attachments per save.';
-  qs('uploadUsage').textContent = pendingAttachments.length + ' selected · ' + uploadSize(total) +
-    ' used · ' + uploadSize(uploadPolicy.batchBytes - total) + ' available';
-  qs('uploadAdvice').textContent = total ? 'Uploads continue in the background after you confirm. Keep the app open.' : '';
-  qs('uploadError').textContent = '';
-  const box = qs('newAttachmentsList');
-  if (!pendingAttachments.length) {
-    box.innerHTML = '';
-    return;
-  }
-  box.innerHTML = pendingAttachments
-    .map((a, i) => {
-      const removeBtn = formReadonly ? '' : ` <button type="button" class="btn" data-rm-new="${i}">Remove</button>`;
-      return `<div class="attachment-item"><span>${escapeHtml(a.name)} <small class="file-size">(${uploadSize(a.size)})</small></span>${removeBtn}</div>`;
-    })
-    .join('');
-}
-
-function renderExistingAttachments() {
-  const box = qs('existingAttachments');
-  box.innerHTML = existingAttachments.length
-    ? existingAttachments
-        .map((a, i) => {
-          const removeBtn = formReadonly ? '' : ` <button type="button" class="btn" data-rm="${i}">Remove</button>`;
-          return `<div class="attachment-item"><a href="${a.path}" target="_blank" rel="noopener">${escapeHtml(a.name)}</a>${removeBtn}</div>`;
-        })
-        .join('')
-    : formReadonly ? '<span class="hint">No attachments</span>' : '';
-}
-
 async function openRecord(id, mode) {
   const r = await api(`/api/cases/${id}`);
   resetForm();
@@ -794,8 +767,7 @@ async function openRecord(id, mode) {
   existingAttachments = r.attachments || [];
   pendingAttachments = [];
   qs('attachments').value = '';
-  renderPendingAttachments();
-  renderExistingAttachments();
+  renderCaseFolder();
   showRemarksRequiredHint();
 
   if (mode === 'view') {
@@ -817,6 +789,7 @@ async function openRecord(id, mode) {
 
 function bindEvents() {
   bindCaseHistory();
+  initCaseFolder();
   initUploadControls();
   if (currentUser.desktopBackup && hasPermission('users:manage')) {
     qs('backupBtn').classList.remove('hidden');
@@ -1024,37 +997,6 @@ function bindEvents() {
     await submitCase(id);
   });
 
-
-  qs('existingAttachments').addEventListener('click', (e) => {
-    const idx = e.target.getAttribute('data-rm');
-    if (idx === null) return;
-    existingAttachments.splice(Number(idx), 1);
-    renderExistingAttachments();
-  });
-
-  qs('newAttachmentsList').addEventListener('click', (e) => {
-    const idx = e.target.getAttribute('data-rm-new');
-    if (idx === null) return;
-    pendingAttachments.splice(Number(idx), 1);
-    renderPendingAttachments();
-  });
-
-  qs('attachments').addEventListener('change', (e) => {
-    if (!e.target.files.length) return;
-    const tickets = window.uploadSources?.capture() || [];
-    Array.from(e.target.files).forEach((file, index) => sourceTickets.set(file, tickets[index]));
-    const error = addSelectedFiles(e.target.files);
-    e.target.value = '';
-    if (error) {
-      qs('uploadError').textContent = error + ' This selection was not added.';
-      return;
-    }
-    if (pendingAttachments.length >= filesToReselect) {
-      filesToReselect = 0;
-      qs('draftFileNotice').hidden = true;
-    }
-    renderPendingAttachments();
-  });
 
   qs('casesBody').addEventListener('click', async (e) => {
     if (e.target.closest('a')) return;

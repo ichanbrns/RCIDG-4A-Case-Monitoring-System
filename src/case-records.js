@@ -1,4 +1,5 @@
 const { transaction } = require('./db');
+const { sections } = require('../public/folder-contents');
 
 function rejectCase(status, code, message) {
   throw Object.assign(new Error(message), { status, caseCode: code });
@@ -40,10 +41,17 @@ function attachments(current, keep, files) {
   const existing = JSON.parse(current?.attachments_json || '[]');
   const retained = keep === undefined ? existing : keep;
   if (!Array.isArray(retained)) rejectCase(400, 'CASE_VALIDATION', 'Invalid attachment list.');
-  const paths = new Set(retained.map(file => file?.path));
-  const selected = existing.filter(file => paths.has(file.path));
+  const paths = new Map(retained.map(file => [file?.path, file?.section]));
+  const selected = existing.filter(file => paths.has(file.path)).map(file => {
+    const section = paths.get(file.path);
+    if (section === undefined) return file;
+    if (!sections.has(section)) rejectCase(400, 'INVALID_SECTION', 'Unknown case folder entry.');
+    return { ...file, section };
+  });
   if (selected.length !== retained.length) rejectCase(400, 'CASE_VALIDATION', 'Please reload the record to refresh its attachments.');
-  return JSON.stringify([...selected, ...files.map(file => ({ name: file.originalname, path: '/uploads/' + file.filename }))]);
+  return JSON.stringify([...selected, ...files.map(file => ({
+    name: file.originalname, path: '/uploads/' + file.filename, section: file.section
+  }))]);
 }
 
 // payload contains only fixed, server-defined keys from normalizeCasePayload.

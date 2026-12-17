@@ -49,16 +49,17 @@ test('confirmed uploads follow the same user across sign-ins and cancellation cl
 test('inclusive 3 GiB for one or many files with no 20-file limit', async () => {
   expect(batchBytes).toBe(3221225472);
   const whole = [{ name: 'one.pdf', size: batchBytes }];
-  const many = Array.from({ length: 32 }, (_, i) => ({ name: i + '.jpg', size: batchBytes / 32 }));
+  const many = Array.from({ length: 32 }, (_, i) => ({ name: i + '.jpg', size: batchBytes / 32, section: i % 2 ? 'E4' : 'F5b' }));
   for (const files of [whole, many]) {
     const id = randomUUID();
     await start(id, files).expect(201);
     await agent.delete(route(id)).expect(204);
-    await start(randomUUID(), [...files, { name: 'extra.pdf', size: 1 }]).expect(413);
+    await start(randomUUID(), [...files, { name: 'extra.pdf', size: 1, section: 'A' }]).expect(413);
   }
   await start(randomUUID(), [{ name: 'huge.pdf', size: batchBytes + 1 }]).expect(413);
   await start(randomUUID(), [{ name: 'test.txt', size: 1 }]).expect(415);
   await start(randomUUID(), [{ name: 'test.pdf', size: -1 }]).expect(400);
+  await start(randomUUID(), [{ name: 'test.pdf', size: 1, section: 'F9' }]).expect(400);
 });
 
 test('partial batches cannot be saved, cannot cross sessions and can be canceled', async () => {
@@ -86,7 +87,7 @@ test('partial batches cannot be saved, cannot cross sessions and can be canceled
 
 test('replayed chunks and case saves produce exactly one record with all files in order', async () => {
   const id = randomUUID();
-  await start(id, [{ name: 'test.pdf', size: chunkBytes + 1 }, { name: 'other.png', size: 2 },
+  await start(id, [{ name: 'test.pdf', size: chunkBytes + 1, section: 'F4c' }, { name: 'other.png', size: 2, section: 'E5' },
     { name: 'empty.doc', size: 0 }]).expect(201);
   const block = Buffer.alloc(chunkBytes, 7);
   await put(agent, id, 0, 0, block).expect(200);
@@ -101,5 +102,14 @@ test('replayed chunks and case saves produce exactly one record with all files i
   expect(saved[0].equals(Buffer.concat([block, Buffer.from([42])]))).toBe(true);
   expect(saved[1]).toEqual(Buffer.from([1, 2]));
   expect(saved[2].length).toBe(0);
+  expect(body.attachments.map(a => a.section)).toEqual(['F4c', 'E5', undefined]);
+  const url = '/api/cases/' + body.id;
+  const keep = body.attachments.map((a, i) => i === 2 ? { ...a, section: 'K', name: 'ignored.pdf' } : a);
+  await agent.put(url).send({ ...payload, keep_attachments: JSON.stringify(keep) }).expect(200);
+  const reopened = await agent.get(url).expect(200);
+  expect(reopened.body.attachments[2]).toEqual({ ...body.attachments[2], section: 'K' });
+  expect(reopened.body.attachments[0]).toEqual(body.attachments[0]);
+  keep[1].section = 'invalid';
+  await agent.put(url).send({ ...payload, keep_attachments: JSON.stringify(keep) }).expect(400);
   await agent.put('/api/cases/' + body.id).send({ ...payload, uploadBatch: id }).expect(409);
 }, 15000);

@@ -15,7 +15,7 @@ function showSaveError(error) {
 function historyValue(key, value) {
   if (value === null || value === '') return '—';
   if (key === 'archived') return value ? 'Archived' : 'Active';
-  if (key === 'attachments') return value.map(file => file.name).join('\n') || '—';
+  if (key === 'attachments') return value.map(folderContents.describe).join('\n') || '—';
   return String(value);
 }
 

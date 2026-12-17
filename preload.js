@@ -1,8 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('uploadSources', {
-  capture: () => {
-    const picker = document.getElementById('attachments');
+  capture: (id = 'attachments') => {
+    const picker = document.getElementById(id);
     if (!(picker instanceof HTMLInputElement) || picker.type !== 'file') return [];
     return ipcRenderer.sendSync('cms:selected-files', Array.from(picker.files, file => file.path));
   }

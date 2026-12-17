@@ -14,6 +14,7 @@ const { run, get, all } = require('./db');
 const { runMigrations } = require('./migrations');
 const { saveCase } = require('./case-records');
 const batches = require('./upload-batches');
+const folderContents = require('../public/folder-contents');
 const { batchBytes } = require('../public/upload-policy');
 const { Transform } = require('node:stream');
 
@@ -707,7 +708,7 @@ app.get('/api/cases/:id/report.pdf', requirePermissions('reports:generate'), asy
     doc.moveDown(0.5).text('Uploading of Files:');
     const files = parseAttachments(r.attachments_json);
     if (!files.length) doc.text('- None');
-    files.forEach((f) => doc.text(`- ${f.name} (${f.path})`));
+    files.forEach((f) => doc.text(`- ${folderContents.describe(f)} (${f.path})`));
     doc.end();
   } catch (error) {
     next(error);

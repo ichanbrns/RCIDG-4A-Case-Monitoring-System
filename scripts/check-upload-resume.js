@@ -81,7 +81,7 @@ if (!process.versions.electron) {
       const driver = win.webContents.debugger;
       driver.attach();
       const { root: document } = await driver.sendCommand('DOM.getDocument');
-      const { nodeId } = await driver.sendCommand('DOM.querySelector', { nodeId: document.nodeId, selector: '#attachments' });
+      const { nodeId } = await driver.sendCommand('DOM.querySelector', { nodeId: document.nodeId, selector: '#attachments-F4c' });
       await driver.sendCommand('DOM.setFileInputFiles', { nodeId, files: [source] });
       driver.detach();
       await wait("!!document.querySelector('#newAttachmentsList .attachment-item')");
@@ -109,7 +109,9 @@ if (!process.versions.electron) {
       if (browser) fs.renameSync(source + '.moved', source);
       const row = await get('SELECT * FROM referred_cases');
       assert.equal(row.subject, 'After restart');
-      const stored = path.join(root, 'uploads', path.basename(JSON.parse(row.attachments_json)[0].path));
+      const attachment = JSON.parse(row.attachments_json)[0];
+      assert.equal(attachment.section, 'F4c');
+      const stored = path.join(root, 'uploads', path.basename(attachment.path));
       assert.ok(fs.readFileSync(stored).equals(fs.readFileSync(source)));
       assert.equal((await get("SELECT count(*) AS n FROM case_history WHERE action='UPDATE'")).n, 1);
       assert.equal((await get('SELECT count(*) AS n FROM pending_uploads')).n, 0);

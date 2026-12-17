@@ -45,14 +45,33 @@ beforeEach(async () => {
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
 test('default storage uses the Windows desktop folder and respects overrides', () => {
-  delete env.CMS_STORAGE_ROOT;
   env.APPDATA = root;
-  expect(run('-p', "require('./src/config').env.storageRoot")).toBe(path.join(root, 'Case Monitoring System'));
   const previous = path.join(root, 'case-monitoting-system');
   fs.mkdirSync(path.join(previous, 'data'), { recursive: true });
   fs.copyFileSync(database, path.join(previous, 'data', 'test.db'));
-  expect(run('-p', "require('./src/config').env.storageRoot")).toBe(previous);
-});
+  const current = path.join(root, 'Case Monitoring System');
+  expect(run('-p', "require('./src/storage').prepareDesktopProfile()")).toBe(path.join(root, 'Electron'));
+  expect(fs.existsSync(path.join(previous, 'data', 'test.db'))).toBe(true);
+  expect(fs.existsSync(current)).toBe(false);
+  delete env.CMS_STORAGE_ROOT;
+  fs.cpSync(uploads, path.join(previous, 'uploads'), { recursive: true });
+  for (const dir of ['backups', '.cms-upload-parts', 'Local Storage']) {
+    fs.mkdirSync(path.join(previous, dir));
+    fs.writeFileSync(path.join(previous, dir, 'example'), dir);
+  }
+  expect(run('-p', "require('./src/config').env.storageRoot")).toBe(current);
+  expect(fs.existsSync(previous)).toBe(true);
+  run('scripts/migrate.js');
+  expect(fs.existsSync(previous)).toBe(false);
+  expect(fs.readFileSync(path.join(current, 'data', 'test.db'))).toEqual(fs.readFileSync(database));
+  expect(fs.readFileSync(path.join(current, 'uploads', 'test.pdf'))).toEqual(fs.readFileSync(path.join(uploads, 'test.pdf')));
+  for (const dir of ['backups', '.cms-upload-parts']) {
+    expect(fs.readFileSync(path.join(current, dir, 'example'), 'utf8')).toBe(dir);
+  }
+  expect(run('-p', "require('./src/storage').prepareDesktopProfile()")).toBe(path.join(current, 'Electron'));
+  expect(fs.readFileSync(path.join(current, 'Electron', 'Local Storage', 'example'), 'utf8')).toBe('Local Storage');
+  expect(fs.existsSync(path.join(current, 'Electron', '.cms.lock'))).toBe(false);
+}, 15000);
 
 test('round trip restores archived records, binary and extra files, with reversible safety copy', async () => {
   await query("INSERT INTO pending_uploads(id,user_id,offsets) VALUES ('example',1,'[0]')");

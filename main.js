@@ -52,8 +52,6 @@ function setupAutoUpdater() {
 }
 
 async function createMainWindow() {
-  process.env.APPDATA ||= app.getPath('appData');
-  process.env.SESSION_SECRET ||= require('node:crypto').randomBytes(32).toString('hex');
   logger = require('./src/logger');
   let serverModule, server, origin;
   try {
@@ -128,6 +126,18 @@ function closeServerOnQuit(server) {
       });
     });
   });
+}
+
+// Configure Chromium before Electron opens its profile or takes its instance lock.
+process.env.APPDATA ||= app.getPath('appData');
+process.env.SESSION_SECRET ||= require('node:crypto').randomBytes(32).toString('hex');
+try {
+  const profile = require('./src/storage').prepareDesktopProfile();
+  app.setPath('userData', profile);
+  app.setPath('sessionData', profile);
+} catch (error) {
+  dialog.showErrorBox('Storage startup error', error.message);
+  app.exit(1);
 }
 
 if (!app.requestSingleInstanceLock()) {

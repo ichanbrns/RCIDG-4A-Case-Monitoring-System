@@ -7,13 +7,8 @@ const dbFile = process.env.DB_FILE || 'rfu4a_referred_cases.db';
 if (!/^[a-z0-9_-][a-z0-9_.-]*$/i.test(dbFile) || dbFile.endsWith('.')) {
   throw new Error('DB_FILE must be a filename inside the data folder.');
 }
-// Earlier development builds used the npm package name for Electron's userData.
-const desktop = path.join(appDataBase, 'Case Monitoring System');
-const previousDesktop = path.join(appDataBase, 'case-monitoting-system');
-const exists = require('node:fs').existsSync;
-const hasData = root => exists(path.join(root, 'data', dbFile)) || exists(path.join(root, '.cms-restore'));
-const storageRoot = path.resolve(process.env.CMS_STORAGE_ROOT ||
-  (!hasData(desktop) && hasData(previousDesktop) ? previousDesktop : desktop));
+const desktop = path.resolve(appDataBase, 'Case Monitoring System');
+const storageRoot = path.resolve(process.env.CMS_STORAGE_ROOT || desktop);
 
 module.exports = {
   env: {
@@ -23,6 +18,8 @@ module.exports = {
     sessionSecret: process.env.SESSION_SECRET || require('node:crypto').randomBytes(32).toString('hex'),
     logLevel: process.env.LOG_LEVEL || 'info',
     storageRoot,
+    profileDir: path.join(storageRoot, 'Electron'),
+    previousDesktop: process.env.CMS_STORAGE_ROOT ? null : path.resolve(appDataBase, 'case-monitoting-system'),
     backupDir: path.resolve(process.env.BACKUP_DIR || path.join(storageRoot, 'backups')),
     dataDir: path.resolve(storageRoot, 'data'),
     uploadDir: path.resolve(storageRoot, 'uploads'),

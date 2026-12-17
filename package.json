@@ -1,5 +1,6 @@
 {
   "name": "case-monitoting-system",
+  "productName": "Case Monitoring System",
   "version": "1.2.3",
   "main": "main.js",
   "scripts": {

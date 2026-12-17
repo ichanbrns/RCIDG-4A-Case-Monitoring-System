@@ -220,9 +220,12 @@ To exercise real transfer sizes with temporary test data, run the Electron scrip
 
 ## Storage, backup and recovery
 
-The default is **%APPDATA%\Case Monitoring System**. If only the old Electron development profile has a database, every launcher uses **%APPDATA%\case-monitoting-system** in place. When both exist the first folder wins. An explicit CMS_STORAGE_ROOT overrides both. The application never merges databases. Only one process can use the storage folder at a time.
+The default directory for the desktop app, local server and maintenance tools is **%APPDATA%\Case Monitoring System**. Close older versions and local servers before upgrading. The first launch moves the old **%APPDATA%\case-monitoting-system** profile inside the new directory. If the old directory holds the only database, its database, uploads, backups, upload checkpoints and restore staging move together. An interrupted move resumes on the next launch.
+
+If both folders contain databases, the current database stays active. The older installation is preserved intact in a **previous-installation-…** subfolder. Conflicting folders are also preserved instead of overwritten. The application never merges databases. An explicit **CMS_STORAGE_ROOT** uses the selected directory and skips automatic migration of the default folders.
 
 - **data** contains the SQLite database.
+- **Electron** contains desktop preferences, cache and browser session data.
 - **uploads** contains the original files. Keep the flat folder structure.
 - **backups** holds complete backup folders. BACKUP_DIR redirects automatic and command-line backups. Pre-restore safety copies always stay under the active storage root.
 

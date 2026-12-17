@@ -1,4 +1,6 @@
 const { transaction } = require('./db');
+const { sections } = require('../public/folder-contents');
+const journalData = require('../public/journal-data');
 
 function rejectCase(status, code, message) {
   throw Object.assign(new Error(message), { status, caseCode: code });
@@ -7,7 +9,7 @@ function rejectCase(status, code, message) {
 function recordChanges(before, after) {
   const changes = {};
   for (const [field, value] of Object.entries(after)) {
-    if (field === 'id' || field === 'updated_at') continue;
+    if (field === 'id' || field === 'updated_at' || field === 'journal_json') continue;
     const previous = before?.[field] ?? null;
     if (field === 'attachments_json') {
       const from = JSON.parse(previous || '[]');
@@ -36,18 +38,57 @@ async function availableNumber(tx, requested, current) {
   }
 }
 
+function journalFields(current, raw) {
+  if (raw === undefined) {
+    // Older clients may still send only the free-text synopsis.
+    return current?.journal_json ? { synopsis: current.synopsis } : {};
+  }
+  let rows;
+  try { rows = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { rows = null; }
+  const previous = journalData.entries(current || {});
+  if (!Array.isArray(rows) || rows.length < previous.length) {
+    rejectCase(400, 'INVALID_JOURNAL', 'Journal entries are missing. Reopen the case and try again.');
+  }
+  const journal = rows.map((row, index) => {
+    const { dateTime, incident, action = '', officer = '', notedBy = '' } = row || {};
+    if (![dateTime, incident, action, officer, notedBy].every(value => typeof value === 'string') ||
+        !incident.trim() || incident.length > 16000 || action.length > 16000 || officer.length > 250 || notedBy.length > 250) {
+      rejectCase(400, 'INVALID_JOURNAL', 'Check the text in journal entry ' + (index + 1) + '.');
+    }
+    if (dateTime || previous[index]?.dateTime !== '') {
+      const parsed = new Date(dateTime + ':00Z');
+      if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(dateTime) || !Number.isFinite(parsed.getTime()) ||
+          parsed.toISOString().slice(0, 16) !== dateTime) {
+        rejectCase(400, 'INVALID_JOURNAL', 'Enter a valid date and time for journal entry ' + (index + 1) + '.');
+      }
+    }
+    return { dateTime, incident, action, officer, notedBy };
+  });
+  return {
+    journal_json: journal.length ? JSON.stringify(journal) : null,
+    synopsis: journalData.newest(journal).map(journalData.describe).join('\n\n')
+  };
+}
+
 function attachments(current, keep, files) {
   const existing = JSON.parse(current?.attachments_json || '[]');
   const retained = keep === undefined ? existing : keep;
   if (!Array.isArray(retained)) rejectCase(400, 'CASE_VALIDATION', 'Invalid attachment list.');
-  const paths = new Set(retained.map(file => file?.path));
-  const selected = existing.filter(file => paths.has(file.path));
+  const paths = new Map(retained.map(file => [file?.path, file?.section]));
+  const selected = existing.filter(file => paths.has(file.path)).map(file => {
+    const section = paths.get(file.path);
+    if (section === undefined) return file;
+    if (!sections.has(section)) rejectCase(400, 'INVALID_SECTION', 'Unknown case folder entry.');
+    return { ...file, section };
+  });
   if (selected.length !== retained.length) rejectCase(400, 'CASE_VALIDATION', 'Please reload the record to refresh its attachments.');
-  return JSON.stringify([...selected, ...files.map(file => ({ name: file.originalname, path: '/uploads/' + file.filename }))]);
+  return JSON.stringify([...selected, ...files.map(file => ({
+    name: file.originalname, path: '/uploads/' + file.filename, section: file.section
+  }))]);
 }
 
 // payload contains only fixed, server-defined keys from normalizeCasePayload.
-async function saveCase({ action, id, payload, keep, files, username, audit, pendingId, expectedVersion }) {
+async function saveCase({ action, id, payload, journal, keep, files, username, audit, pendingId, expectedVersion }) {
   return transaction(async tx => {
     const current = action === 'CREATE' ? null : await tx.get('SELECT * FROM referred_cases WHERE id=? AND archived=0', [id]);
     if (action !== 'CREATE' && !current) rejectCase(404, 'CASE_NOT_FOUND', 'Case not found.');
@@ -60,11 +101,13 @@ async function saveCase({ action, id, payload, keep, files, username, audit, pen
     }
     const changes = {
       ...payload,
+      ...journalFields(current, journal),
       attachments_json: attachments(current, keep, files),
       control_no: await availableNumber(tx, payload.control_no, current)
     };
     const timestamp = new Date().toISOString();
-    if (current && !Object.keys(recordChanges(current, changes)).length) return current;
+    if (current && (!changes.journal_json || changes.journal_json === current.journal_json) &&
+        !Object.keys(recordChanges(current, changes)).length) return current;
     changes.updated_at = timestamp;
     const keys = Object.keys(changes);
     if (!current) {

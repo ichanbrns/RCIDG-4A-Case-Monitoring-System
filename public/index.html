@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Case Monitoring System</title>
     <link rel="icon" type="image/x-icon" href="/cidg.ico" />
-    <link rel="stylesheet" href="/styles.css?v=20261217d" />
+    <link rel="stylesheet" href="/styles.css?v=20261217h" />
     <link rel="stylesheet" href="/vendor/flatpickr.min.css" />
   </head>
   <body>
@@ -258,23 +258,32 @@
           </div>
 
           <label>Action Taken<textarea id="action_taken"></textarea></label>
-          <label>Synopsis / Updates / Narrative<textarea id="synopsis"></textarea></label>
+          <div class="journal-heading">
+            <label for="synopsis">Synopsis / Updates / Narrative</label>
+            <button type="button" class="btn" id="viewJournal">View Journal</button>
+          </div>
+          <input type="hidden" id="journal_json" />
+          <textarea id="synopsis" readonly aria-describedby="journalPreviewNote" placeholder="Open View Journal to add the first entry."></textarea>
+          <small class="hint" id="journalPreviewNote"></small>
           <label>Remarks (Required when status is Solved/Cleared)<textarea id="remarks"></textarea></label>
 
-          <label for="attachments">Attachments / Supporting Documents</label>
-          <div class="attachment-picker">
-            <input id="attachments" aria-describedby="uploadLimits uploadUsage" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/jpeg,image/png" />
+          <section id="caseFolder" aria-labelledby="folderTitle">
+            <h4 id="folderTitle">Case folder</h4>
             <div id="draftFileNotice" class="hint" role="status" hidden></div>
             <div id="uploadSummary">
-              <div id="uploadLimits"></div>
+              <strong>3 GB per save across all entries</strong>
               <div id="uploadUsage" role="status"></div>
-              <div id="uploadAdvice"></div>
+              <progress id="folderMeter" aria-label="Combined attachment size" max="1" value="0"></progress>
+              <div class="hint">Select multiple PDF, Word, Excel, JPG or PNG files per entry. Saved files do not count toward this batch.</div>
               <div id="uploadError" role="alert"></div>
             </div>
-            <div id="newAttachmentsList" class="attachment-list" aria-live="polite"></div>
-            <div id="existingAttachments" class="attachment-list"></div>
-          </div>
-          <small class="hint">You can select multiple files (PDF, DOC, DOCX, XLS, XLSX, JPG, JPEG, PNG). You may also select files multiple times before saving.</small>
+            <div class="folder-tools">
+              <input type="search" placeholder="Search by tab, document or filename" aria-label="Search case folder" />
+              <button type="button" id="folderFilled" aria-pressed="false">With files</button>
+            </div>
+            <div id="newAttachmentsList" class="attachment-list"></div>
+            <p id="folderEmpty" class="hint" hidden>No matching entries.</p>
+          </section>
           <div id="formMessage" class="form-message"></div>
 
           <div class="form-actions">
@@ -373,10 +382,50 @@
       </div>
     </div>
 
-    <script src="/case-history.js?v=20261217d"></script>
-    <script src="/upload-policy.js?v=20261217e"></script>
-    <script src="/uploads.js?v=20261217d"></script>
-    <script src="/app.js?v=20261217e"></script>
+    <dialog class="case-confirm" id="journalDialog" aria-labelledby="journalTitle">
+      <header class="journal-heading">
+        <div><h3 id="journalTitle">Investigation Journal</h3><small id="journalCase"></small></div>
+        <button type="button" class="btn primary" id="addJournalEntry">+ Add Entry</button>
+      </header>
+      <div class="journal-scroll" tabindex="0">
+        <table aria-label="Investigation journal entries">
+          <thead><tr>
+            <th>Date/Time of Entry</th><th>Incident/Instruction/Message etc.</th>
+            <th>Action Taken</th><th>Name of Action Officer</th><th>Noted By</th>
+          </tr></thead>
+          <tbody id="journalRows"></tbody>
+        </table>
+      </div>
+      <footer class="journal-heading">
+        <small id="journalNote"></small>
+        <form method="dialog"><button class="btn" id="closeJournal">Done</button></form>
+      </footer>
+    </dialog>
+
+    <dialog class="case-confirm" id="journalEditor" aria-labelledby="journalEditorTitle">
+      <form id="journalEntryForm">
+        <h3 id="journalEditorTitle">Add Entry</h3>
+        <label>Date/Time of Entry<input type="datetime-local" name="dateTime" required /></label>
+        <label>Incident/Instruction/Message etc.<textarea name="incident" required maxlength="16000" rows="4"></textarea></label>
+        <label>Action Taken<textarea name="action" maxlength="16000" rows="3"></textarea></label>
+        <div class="grid-2">
+          <label>Name of Action Officer<input name="officer" maxlength="250" /></label>
+          <label>Noted By<input name="notedBy" maxlength="250" /></label>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn" id="cancelJournalEntry">Cancel</button>
+          <button class="btn primary" id="applyJournalEntry">Add Entry</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="/journal-data.js"></script>
+    <script src="/journal.js?v=20261217h"></script>
+    <script src="/folder-contents.js"></script>
+    <script src="/case-folder.js?v=20261217h"></script>
+    <script src="/case-history.js?v=20261217f"></script>
+    <script src="/upload-policy.js?v=20261217f"></script>
+    <script src="/uploads.js?v=20261217f"></script>
+    <script src="/app.js?v=20261217h"></script>
     <script src="/vendor/flatpickr.min.js"></script>
     <div id="toast" class="toast"></div>
     <div id="globalLoader" class="global-loader hidden">Loading...</div>

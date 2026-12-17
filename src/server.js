@@ -4,7 +4,7 @@ const fs = require('fs');
 const multer = require('multer');
 const session = require('express-session');
 const PDFDocument = require('pdfkit');
-const XLSX = require('xlsx');
+const { casesCsv, casesWorkbook } = require('./case-exports');
 const crypto = require('crypto');
 const { once } = require('node:events');
 
@@ -14,6 +14,7 @@ const { run, get, all } = require('./db');
 const { runMigrations } = require('./migrations');
 const { saveCase } = require('./case-records');
 const batches = require('./upload-batches');
+const folderContents = require('../public/folder-contents');
 const { batchBytes } = require('../public/upload-policy');
 const { Transform } = require('node:stream');
 
@@ -472,6 +473,7 @@ function caseAction(action) {
       }
       const row = await saveCase({
         action, id: req.params.id, payload, files, username: req.session.user.username,
+        journal: body.journal_json,
         pendingId: batch?.job && batch.id, expectedVersion: batch?.job?.version,
         keep: body.keep_attachments === undefined ? undefined : parseJsonArray(body.keep_attachments, null),
         audit: (write, record) => logAudit(req, {
@@ -512,15 +514,7 @@ app.get('/api/reports/cases.csv', requirePermissions('reports:generate'), async 
   try {
     const { rows } = await reportRowsAndSummary(req.query);
     await logAudit(req, { action: 'REPORT_GENERATE', module: 'reports', recordLabel: 'CSV' });
-    const headers = [
-      'Control No.','Datetime Received','Sender','Subject','Nature of Complaint','Case Type','Target Date of Sender','Referred To','Target Date','Date Referred','Action Taken','Status','Remarks','DTPO','Victim','Suspect','Synopsis / Updates / Narrative','Investigator on Case / In-Charge','Uploading of Files'
-    ];
-    const data = rows.map((r) => [
-      r.control_no, r.datetime_received, r.sender, r.subject, r.nature_of_complaint, r.priority_level, r.target_date_sender, r.referred_to, r.target_date,
-      r.date_referred, r.action_taken, r.status, r.remarks, r.dtpo, r.victim, r.suspect, r.synopsis, r.investigator_in_charge,
-      parseAttachments(r.attachments_json).map((a) => a.name).join('; ')
-    ]);
-    const csv = [headers, ...data].map((row) => row.map((c) => `"${String(c || '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = casesCsv(rows);
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', 'attachment; filename="case_monitoring_referred_cases.csv"');
     res.send(csv);
@@ -533,30 +527,7 @@ app.get('/api/reports/cases.xlsx', requirePermissions('reports:generate'), async
   try {
     const { rows } = await reportRowsAndSummary(req.query);
     await logAudit(req, { action: 'REPORT_GENERATE', module: 'reports', recordLabel: 'Excel' });
-    const json = rows.map((r) => ({
-      'Control No.': r.control_no,
-      'Datetime Received': r.datetime_received,
-      Sender: r.sender,
-      Subject: r.subject,
-      'Nature of Complaint': r.nature_of_complaint,
-      'Case Type': r.priority_level,
-      'Target Date of Sender': r.target_date_sender,
-      'Referred To': r.referred_to,
-      'Target Date': r.target_date,
-      'Date Referred': r.date_referred,
-      'Action Taken': r.action_taken,
-      Status: r.status,
-      Remarks: r.remarks,
-      DTPO: r.dtpo,
-      Victim: r.victim,
-      Suspect: r.suspect,
-      'Synopsis / Updates / Narrative': r.synopsis,
-      'Investigator on Case / In-Charge': r.investigator_in_charge,
-      'Uploading of Files': parseAttachments(r.attachments_json).map((a) => a.name).join('; ')
-    }));
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(json), 'Referred Cases');
-    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    const buf = await casesWorkbook(rows);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', 'attachment; filename="case_monitoring_referred_cases.xlsx"');
     res.send(buf);
@@ -707,7 +678,7 @@ app.get('/api/cases/:id/report.pdf', requirePermissions('reports:generate'), asy
     doc.moveDown(0.5).text('Uploading of Files:');
     const files = parseAttachments(r.attachments_json);
     if (!files.length) doc.text('- None');
-    files.forEach((f) => doc.text(`- ${f.name} (${f.path})`));
+    files.forEach((f) => doc.text(`- ${folderContents.describe(f)} (${f.path})`));
     doc.end();
   } catch (error) {
     next(error);

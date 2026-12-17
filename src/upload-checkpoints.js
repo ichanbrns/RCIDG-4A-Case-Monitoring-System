@@ -31,7 +31,7 @@ async function create(batch, req, list) {
   const handle = await fs.open(manifest(batch), 'wx', 0o600);
   try {
     await handle.writeFile(JSON.stringify({
-      job: batch.job, files: batch.files.map(({ filename, originalname, size, local }) => ({ filename, originalname, size, local }))
+      job: batch.job, files: batch.files.map(({ filename, originalname, size, local, section }) => ({ filename, originalname, size, local, section }))
     }));
     await handle.sync();
   } finally { await handle.close(); }
@@ -87,7 +87,7 @@ function pending(batches, req) {
     .filter(batch => !batch.result && batch.job?.user === req.session.user.id && batch.job.username === req.session.user.username)
     .map(({ id, files, job }) => ({
       id, caseId: job.caseId, fields: job.fields, desktop: job.desktop,
-      files: files.map(file => ({ name: file.originalname, size: file.size, offset: file.offset }))
+      files: files.map(file => ({ name: file.originalname, size: file.size, offset: file.offset, section: file.section }))
     }));
 }
 

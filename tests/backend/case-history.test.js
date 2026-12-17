@@ -47,6 +47,53 @@ test('edits preserve attachments and history while archive routes are unavailabl
   expect(history[1].changes.attachments.to).toEqual(body.attachments);
 });
 
+test('spreadsheet exports omit attachments and keep readable multiline narratives', async () => {
+  const ExcelJS = require('exceljs');
+  const create = staff.post('/api/cases');
+  const synopsis = 'Reviewed "initial", signed copy.\nFollow-up for Peña.';
+  for (const [key, value] of Object.entries({ ...data, control_no: 'Export-1', synopsis })) create.field(key, value);
+  await create.attach('attachments', Buffer.from('sample'), 'private-file.pdf').expect(201);
+  const csv = (await staff.get('/api/reports/cases.csv').expect(200)).text;
+  expect(csv).not.toMatch(/Uploading of Files|private-file\.pdf/);
+  expect(csv).toContain('"' + synopsis.replaceAll('"', '""') + '"');
+  const response = await staff.get('/api/reports/cases.xlsx').buffer(true)
+    .parse(require('superagent').parse['application/octet-stream']).expect(200);
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(response.body);
+  const sheet = book.getWorksheet('Referred Cases');
+  expect(sheet.columnCount).toBe(18);
+  expect(sheet.getRow(1).values.slice(1).map(v => '"' + v + '"').join(',')).toBe(csv.replace(/^\uFEFF/, '').split('\r\n')[0]);
+  expect(JSON.stringify(sheet.getSheetValues())).not.toMatch(/Uploading of Files|private-file\.pdf/);
+  expect(sheet.views[0]).toMatchObject({ state: 'frozen', xSplit: 1, ySplit: 1 });
+  expect(sheet.getColumn('Q').width).toBeGreaterThan(60);
+  const row = sheet.getRows(2, sheet.rowCount - 1).find(r => r.getCell(1).value === 'Export-1');
+  expect(row.getCell('Q').value).toBe(synopsis);
+  expect(row.getCell('Q').alignment).toMatchObject({ wrapText: true, vertical: 'top' });
+});
+
+test('journal preserves earlier narratives, keeps full text and records revisions', async () => {
+  const payload = { ...data, control_no: 'Journal-1', synopsis: 'Earlier narrative' };
+  const { body } = await staff.post('/api/cases').send(payload).expect(201);
+  const url = '/api/cases/' + body.id;
+  const journal = require('../../public/journal-data').entries(body);
+  expect(journal[0]).toMatchObject({ dateTime: '', incident: payload.synopsis });
+  journal.push({ dateTime: '2026-12-03T14:30', incident: 'Message', action: 'X'.repeat(4500), officer: 'Alex', notedBy: 'Sam' });
+  await staff.put(url).send({ ...payload, journal_json: JSON.stringify(journal) }).expect(200);
+  await staff.put(url).send({ ...payload, subject: 'Revised' }).expect(200);
+  const saved = (await staff.get(url)).body;
+  expect(JSON.parse(saved.journal_json)).toEqual(journal);
+  expect(saved.synopsis).toMatch(/^2026-12-03 14:30 · Message/);
+  expect(saved.synopsis).toContain(journal[1].action);
+  expect(saved.synopsis).toMatch(/Earlier narrative$/);
+  const history = (await staff.get(url + '/history')).body;
+  expect(history[1].changes.synopsis).toEqual({ from: payload.synopsis, to: saved.synopsis });
+  for (const invalid of ['bad json', [], [journal[0], { ...journal[1], dateTime: '2026-02-30T15:00' }],
+    [journal[0], { ...journal[1], incident: ' ' }]]) {
+    await staff.put(url).send({ ...payload, journal_json: invalid }).expect(400);
+  }
+  expect((await staff.get(url)).body.journal_json).toEqual(saved.journal_json);
+});
+
 test('duplicate edits fail and concurrent creates cannot reserve the same number', async () => {
   await staff.post('/api/cases').send({ ...data, control_no: 'Reserved' }).expect(201);
   const results = await Promise.all(['Test-2', 'TEST-2'].map(control_no => staff.post('/api/cases').send({ ...data, control_no })));

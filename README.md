@@ -196,6 +196,10 @@ Current test coverage includes:
 
 ## Attachment uploads
 
+In Add Record and Edit Record, open **Case folder** and choose **Add files** alongside the relevant entry. The 37 entries follow page 1 of the CIDG table of contents. Search by code (for example, F4c), document type or filename. **With files** shows only populated entries. Older files without a section appear in **Unfiled**. Save or update the record to keep the changes.
+
+The 3 GB allowance is shared by all new files across the entire form. Saved attachments and changes to their categories do not consume it.
+
 Select up to 3 GB (3,072 MB or 3,221,225,472 bytes) of new files per save. The limit includes the exact boundary for one file or multiple files combined. Existing attachments do not count. The old 15 MB per-file and 20-file limits have been removed. The server still limits the JSON selection metadata to 2 MB.
 
 After confirmation, the form minimizes and a progress panel shows the current file, percentage and remaining size. You can search, filter and view reports while the upload runs. Finish or cancel the current upload before opening another record, signing out or running a backup. Cancellation is unavailable during the final save.
@@ -253,3 +257,7 @@ Logging uses `winston` (`src/logger.js`) with timestamped levels:
 - `debug`
 
 Set verbosity with `LOG_LEVEL`.
+
+## Investigation journal
+
+In Add Record or Edit Record, select **View Journal** beside **Synopsis / Updates / Narrative**. Use **Add Entry** or **Edit** to record the five fields on page 2 of the CIDG form. Confirm each entry, select **Done**, then save or update the case. The preview shows the latest three entries. Earlier narratives appear as undated entries until you supply a date.

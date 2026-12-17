@@ -601,6 +601,25 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
 .case-confirm p { color: var(--muted); line-height: 1.5; margin: 10px 0 22px; }
 .case-confirm .form-actions { flex-wrap: wrap; }
 .case-confirm .btn { margin: 0; }
+.journal-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+#caseForm .journal-heading { margin: 16px 0 7px; }
+#synopsis { min-height: 106px; background: #f8faff; }
+#journalDialog { width: min(1080px, 96vw); }
+#journalDialog small, #journalPreviewNote { color: var(--muted); }
+#journalDialog [hidden] { display: none; }
+.journal-scroll { max-height: 58vh; overflow: auto; margin: 18px 0; border: 1px solid var(--line); border-radius: 10px; }
+.journal-scroll table { width: 100%; min-width: 760px; table-layout: fixed; }
+.journal-scroll th { white-space: normal; vertical-align: middle; }
+.journal-scroll th:first-child { width: 15%; }
+.journal-scroll th:nth-child(2) { width: 30%; }
+.journal-scroll th:nth-child(3) { width: 23%; }
+.journal-scroll td { white-space: pre-wrap; line-height: 1.55; }
+.journal-scroll td[colspan] { padding: 40px; text-align: center; color: var(--muted); }
+#journalRows .btn { display: block; margin-top: 8px; padding: 4px 12px; font-size: 13px; }
+#journalEditor { width: min(620px, 94vw); max-height: 92vh; }
+#journalEntryForm { display: grid; gap: 14px; }
+#journalEntryForm label { display: grid; gap: 6px; margin: 0; }
+#journalEntryForm textarea { font-family: inherit; line-height: 1.5; }
 .case-number { display: block; color: #204a80; margin-bottom: 4px; }
 #historyTitle { overflow-wrap: anywhere; }
 #historyDialog { width: min(840px, 92vw); max-height: 85vh; padding-top: 0; }
@@ -721,25 +740,37 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
   font-size: 12px;
   line-height: 18px;
 }
-.record-dialog .attachment-picker {
-  margin-top: var(--label-gap);
-  padding: 10px;
-  border-radius: 10px;
-  border: 1px dashed #89b4f0;
-  background: #f8fafc;
+#caseFolder { margin-top: 24px; }
+#caseFolder [hidden] { display: none !important; }
+#folderTitle { margin: 0; color: #183762; font-size: 17px; }
+#caseFolder #uploadSummary { background: #eff6ff; padding: 12px 16px; border-radius: 10px; }
+#folderMeter { display: block; width: 100%; height: 9px; accent-color: #2165bd; margin: 4px 0 6px; }
+.folder-tools { display: flex; gap: 10px; margin: 12px 0; }
+.folder-tools input { flex: 1; }
+#folderFilled, .folder-add {
+  background: white; border: 1px solid #c6d7ed; border-radius: 8px;
+  color: #154e98; padding: 7px 11px; font: 600 12px 'Segoe UI', sans-serif; cursor: pointer;
 }
-.record-dialog #attachments {
-  display: block;
-  height: auto;
-  border: 0;
-  background: transparent;
-  padding: 0;
+#folderFilled[aria-pressed=true], .folder-add:hover { background: #1858aa; color: white; }
+#caseFolder details { border: 1px solid #dce5f0; border-radius: 10px; margin-top: 8px; }
+#caseFolder summary {
+  display: flex; align-items: center; gap: 10px; background: #f5f8fc; padding: 11px 14px;
+  border-radius: 10px; color: #173962; cursor: pointer; font-size: 14px; font-weight: 600;
 }
-/* The native picker resets after each selection so files can be picked again. */
-.record-dialog .attachment-picker:has(.attachment-item) #attachments { color: transparent; }
+#caseFolder summary::before { content: ''; width: 6px; height: 6px; border: solid #496789; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+#caseFolder details[open] summary::before { transform: rotate(45deg); }
+.folder-count { margin-left: auto; color: #546985; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.folder-range, .folder-line b { color: #1c569e; min-width: 42px; font-size: 12px; text-align: center; }
+.folder-row { padding: 9px 14px; border-top: 1px solid #e9eef6; font-size: 13px; }
+.folder-line { display: flex; align-items: center; gap: 10px; line-height: 1.45; }
+.folder-line b { padding: 4px 6px; border-radius: 6px; background: #eaf2ff; }
+.folder-row[data-section^="F4"]:not([data-section="F4"]), .folder-row[data-section^="F5"]:not([data-section="F5"]) { padding-left: 38px; }
+.folder-add { flex: none; margin-left: auto; }
+#caseFolder .attachment-item { flex-wrap: wrap; padding: 6px 0; border: none; }
+#caseFolder .folder-name { flex: 1; min-width: 120px; }
+#caseFolder .attachment-item button { color: #9d3030; }
 #uploadSummary { margin-top: 10px; font-size: 12px; line-height: 1.6; color: #475569; }
 #uploadUsage { color: #184e91; font-weight: 600; }
-#uploadAdvice { color: #884708; }
 #transferPanel {
   position: fixed;
   z-index: 100;
@@ -775,28 +806,8 @@ label { display: grid; gap: 6px; margin-bottom: 8px; font-size: 14px; color: #2a
 }
 .record-dialog .attachment-item :is(span, a) { min-width: 0; margin: 0; }
 .record-dialog .attachment-item .btn { flex: none; margin: 0; }
-.record-dialog label:has(input:disabled) .clear-date-btn,
-.record-dialog #attachments:disabled,
-.record-dialog .attachment-picker:has(#attachments:disabled) + .hint {
-  display: none;
-}
-.record-dialog .attachment-picker:has(#attachments:disabled) #existingAttachments .attachment-item:first-child {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-.record-dialog #attachments::file-selector-button {
-  margin-right: 10px;
-  padding: 8px 12px;
-  border: none;
-  border-radius: 7px;
-  background: #e0edfd;
-  color: #1456a5;
-  font-weight: 600;
-  cursor: pointer;
-}
 .record-dialog .hint { font-size: 12px; line-height: 1.5; }
-.record-dialog #existingAttachments > .hint { margin-top: 0; }
+.record-dialog label:has(input:disabled) .clear-date-btn { display: none; }
 .record-dialog .hint[hidden] { display: none; }
 .record-dialog .attachment-list { overflow-wrap: anywhere; }
 .record-dialog .form-actions {

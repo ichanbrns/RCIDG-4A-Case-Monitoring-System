@@ -131,7 +131,8 @@ async function transferFiles(url, method, fields, files, job = null) {
       if (!desktop) await browserFiles(batch, 'put', files);
       await request(endpoint, 'PUT', JSON.stringify({
         caseId: method === 'PUT' ? url.split('/').pop() : '', fields,
-        files: files.map(file => ({ name: file.name, size: file.size, lastModified: file.lastModified, ticket: sourceTickets.get(file) }))
+        files: files.map(file => ({ name: file.name, size: file.size, section: pendingSections.get(file),
+          lastModified: file.lastModified, ticket: sourceTickets.get(file) }))
       }));
       controller.durable = true;
       if (recoveringDraft) clearDraft();

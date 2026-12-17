@@ -1,0 +1,163 @@
+// Exercise Add and Edit with synthetic attachments in an isolated Electron profile.
+const { app, BrowserWindow } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'cms-folder-test-'));
+app.setPath('userData', root);
+process.env.CMS_STORAGE_ROOT = root;
+process.env.DB_FILE = 'folder.db';
+process.env.NODE_ENV = 'test';
+
+async function applyEntry(edit = false) {
+  const $ = s => document.querySelector(s);
+  const before = $('#journal_json').value;
+  const draft = JSON.stringify([...new FormData($('#journalEntryForm'))]);
+  for (const cancel of [true, false]) {
+    $('#applyJournalEntry').click();
+    const dialog = $('#confirmRecord');
+    if (!dialog.open || $('#confirmRecordBtn').textContent !== (edit ? 'Apply changes' : 'Add entry')) throw Error('Missing journal confirmation');
+    const closed = new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+    $(cancel ? '#confirmRecord [value="cancel"]' : '#confirmRecordBtn').click();
+    await closed;
+    if (cancel && (!$('#journalEditor').open || $('#journal_json').value !== before ||
+        JSON.stringify([...new FormData($('#journalEntryForm'))]) !== draft)) throw Error('Cancel changed entry or lost draft');
+  }
+  if ($('#journalEditor').open || $('#journal_json').value === before) throw Error('Confirmation failed');
+}
+
+async function checkFolder() {
+  const $ = s => document.querySelector(s);
+  const wait = async selector => {
+    for (let i = 0; i < 150; i++) {
+      if ($(selector)) return;
+      await new Promise(resolve => setTimeout(resolve, 60));
+    }
+    throw Error(selector + ' not found in ' + $('#caseModalTitle').textContent + ' ' + $('#toast').textContent + ' ' + $('#formMessage').textContent);
+  };
+  const choose = (id, names) => {
+    const input = $('#' + id);
+    const selection = new DataTransfer();
+    for (const name of names) selection.items.add(new File([name], name));
+    input.files = selection.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  await wait('#globalLoader.hidden');
+  await wait('#attachments');
+  $('#newRecordBtn').click();
+  await wait('#casePanelOverlay.open');
+  if (document.querySelectorAll('#caseFolder input[type=file]').length !== 37) throw Error('Missing entries');
+  const fields = { datetime_received: '2026-01-01T10:00', sender: 'Demo', subject: 'Test',
+    nature_of_complaint: 'Sample', priority_level: 'REFERRED', status: 'On Going Investigation', investigator_in_charge: 'Demo' };
+  for (const [key, value] of Object.entries(fields)) $('#' + key).value = value;
+  if (!$('#synopsis').readOnly) throw Error('Expected read-only preview');
+  $('#viewJournal').click();
+  const entry = $('#journalEntryForm').elements;
+  for (const [date, incident, action] of [
+    ['2026-01-01T10:00', 'Received referral for review.', 'Logged referral and assigned investigator.'],
+    ['2026-01-02T09:30', 'Requested an update on the referral.', 'Reviewed case documents.']
+  ]) {
+    $('#addJournalEntry').click();
+    entry.dateTime.value = date;
+    entry.incident.value = incident;
+    entry.action.value = action;
+    entry.officer.value = 'A. Reyes';
+    entry.notedBy.value = 'J. Cruz';
+    await applyEntry();
+  }
+  $('#closeJournal').click();
+  if (!$('#synopsis').value.startsWith('2026-01-02 09:30')) throw Error('Preview order');
+  choose('attachments', ['spot.pdf', 'second.docx']);
+  choose('attachments-E4', ['photo.jpg']);
+  if ($('#caseFolder select') || !$('.attachment-item button')) throw Error('Unexpected pending file controls');
+  $('#saveCaseBtn').click();
+  await wait('#confirmRecord[open]');
+  $('#confirmRecordBtn').click();
+  await wait('#casesBody td');
+  await wait('#casePanelOverlay.hidden:not(.open)');
+  $('#casesBody td').click();
+  await wait('#casePanelOverlay.open');
+  if (document.querySelectorAll('[data-section="1"] a').length !== 2) throw Error('Reports missing');
+  $('#viewJournal').click();
+  $('#journalRows button').click();
+  entry.incident.value = 'Discard this change';
+  $('#cancelJournalEntry').click();
+  $('#journalRows button').click();
+  if (!entry.incident.value.startsWith('Requested')) throw Error('Cancel failed');
+  entry.action.value = 'Reviewed documents and sent the update.';
+  await applyEntry(true);
+  $('#closeJournal').click();
+  const search = $('#caseFolder input[type=search]');
+  search.value = 'Tab F4c';
+  search.dispatchEvent(new Event('input'));
+  if (document.querySelectorAll('.folder-row:not([hidden])').length !== 1 || $('[data-section="F4c"]').hidden) throw Error('Tab lookup failed');
+  search.value = 'photo';
+  search.dispatchEvent(new Event('input'));
+  if (!$('[data-section="E4"] a').getClientRects().length || !$('[data-section="1"]').hidden) throw Error('Search failed');
+  if ($('#caseFolder select') || !$('[data-section="E4"] .attachment-item button')) throw Error('Unexpected saved file controls');
+  choose('attachments-F5b', ['certificate.pdf']);
+  $('#updateCaseBtn').click();
+  await wait('#confirmRecord[open]');
+  $('#confirmRecordBtn').click();
+  await wait('#casePanelOverlay.hidden:not(.open)');
+  $('#casesBody td').click();
+  await wait('#casePanelOverlay.open');
+  await wait('[data-section="F5b"] a');
+  await wait('[data-section="E4"] a');
+  if (!$('#synopsis').value.includes('sent the update.') || !$('#synopsis').value.includes('Logged referral')) throw Error('Journal not saved');
+  $('#caseFolder').scrollIntoView({block: 'start'});
+  await new Promise(resolve => setTimeout(resolve, 400));
+}
+
+async function checkJournalDraft() {
+  const $ = s => document.querySelector(s);
+  const id = $('#caseId').value;
+  for (const day of ['03', '04']) {
+    $('#addJournalEntry').click();
+    const fields = $('#journalEntryForm').elements;
+    fields.dateTime.value = '2026-01-' + day + 'T12:00';
+    fields.incident.value = 'Draft ' + day;
+    await applyEntry();
+  }
+  $('#closeJournal').click();
+  storeDraft();
+  await recoverDraft();
+  const preview = $('#synopsis').value;
+  if (!preview.includes('Draft 04') || preview.includes('Logged referral')) throw Error('Latest three preview failed');
+  $('#viewJournal').click();
+  if ($('#journalRows').rows.length !== 4) throw Error('Missing draft entries');
+  $('#closeJournal').click();
+  await openRecord(id, 'view');
+  $('#viewJournal').click();
+  if (!$('#addJournalEntry').hidden || $('#journalRows button') || $('#journalRows').rows.length !== 2) throw Error('Read-only journal failed');
+}
+
+app.whenReady().then(async () => {
+  const server = await require('../src/server').startServer(0);
+  const win = new BrowserWindow({ width: 1280, height: 900, show: false, webPreferences: { backgroundThrottling: false, offscreen: true } });
+  const base = 'http://127.0.0.1:' + server.address().port;
+  await win.loadURL(base + '/login.html');
+  await win.webContents.executeJavaScript("fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'investigator',password:'invest123'})}).then(r=>r.ok)");
+  await win.loadURL(base + '/index.html');
+  await win.webContents.executeJavaScript(applyEntry.toString() + '\n(' + checkFolder.toString() + ')()');
+  if (process.argv.includes('--preview')) fs.writeFileSync('dist/folder-preview.png', (await win.webContents.capturePage()).toPNG());
+  await win.webContents.executeJavaScript("document.querySelector('#viewJournal').click()");
+  await new Promise(resolve => setTimeout(resolve, 350));
+  if (process.argv.includes('--preview')) fs.writeFileSync('dist/journal-preview.png', (await win.webContents.capturePage()).toPNG());
+  if (process.argv.includes('--preview')) {
+    await win.webContents.executeJavaScript(`
+      document.querySelector('#journalRows button').click();
+      document.querySelector('#journalEntryForm').elements.action.value = 'Forwarded the update for review.';
+      document.querySelector('#applyJournalEntry').click();
+    `);
+    await new Promise(resolve => setTimeout(resolve, 350));
+    fs.writeFileSync('dist/journal-confirm.png', (await win.webContents.capturePage()).toPNG());
+    await win.webContents.executeJavaScript(`
+      document.querySelector('#confirmRecord [value="cancel"]').click();
+      document.querySelector('#cancelJournalEntry').click();
+    `);
+  }
+  await win.webContents.executeJavaScript('(' + checkJournalDraft.toString() + ')()');
+  console.log('Journal preview, add, cancel, edit, reopen, draft recovery and read-only view passed.');
+  console.log('All 37 fields, multi-file add, search, attachment controls, edit and reopen passed.');
+  app.exit(0);
+}).catch(error => { console.error(error); app.exit(1); });

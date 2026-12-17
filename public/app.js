@@ -437,15 +437,6 @@ function renderCompactText(text) {
   return `<span class="cell-ellipsis" title="${safe}">${safe}</span>`;
 }
 
-function renderAttachmentsCell(attachments = [], compact = true) {
-  if (!attachments.length) return '-';
-  if (compact) {
-    const names = attachments.map(folderContents.describe).join('; ');
-    return `<span class="cell-ellipsis" title="${escapeHtml(names)}">${escapeHtml(names)}</span>`;
-  }
-  return attachments.map((a) => `<a href="${a.path}" target="_blank" rel="noopener">${escapeHtml(folderContents.describe(a))}</a>`).join('<br/>');
-}
-
 function renderCasesTable(records = []) {
   const body = qs('casesBody');
   body.innerHTML = records
@@ -470,7 +461,6 @@ function renderCasesTable(records = []) {
         <td>${escapeHtml(r.suspect || '')}</td>
         <td>${renderCompactText(r.synopsis)}</td>
         <td>${escapeHtml(r.investigator_in_charge || '')}</td>
-        <td>${renderAttachmentsCell(r.attachments || [], true)}</td>
       </tr>`;
     })
     .join('');
@@ -500,7 +490,6 @@ function renderClearViewTable(records = []) {
       <td>${escapeHtml(r.suspect || '')}</td>
       <td>${escapeHtml(r.synopsis || '')}</td>
       <td>${escapeHtml(r.investigator_in_charge || '')}</td>
-      <td>${renderAttachmentsCell(r.attachments || [], false)}</td>
     </tr>`
     )
     .join('');

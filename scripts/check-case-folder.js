@@ -74,6 +74,15 @@ async function checkFolder() {
   $('#confirmRecordBtn').click();
   await wait('#casesBody td');
   await wait('#casePanelOverlay.hidden:not(.open)');
+  $('#clearViewBtn').click();
+  for (const selector of ['#casesBody', '#clearCasesBody']) {
+    const table = $(selector).closest('table');
+    const headers = table.tHead.rows[0].cells;
+    const cells = $(selector).rows[0].cells;
+    if (headers.length !== cells.length || headers[headers.length - 1].textContent !== 'Investigator on Case / In-Charge' ||
+        /Uploading of Files|spot\.pdf|photo\.jpg/.test(table.textContent)) throw Error('Unexpected attachment column in ' + selector);
+  }
+  $('#closeClearViewBtn').click();
   $('#casesBody td').click();
   await wait('#casePanelOverlay.open');
   if (document.querySelectorAll('[data-section="1"] a').length !== 2) throw Error('Reports missing');
